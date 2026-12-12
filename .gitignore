@@ -424,3 +424,30 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# ---- CMake ----
+build/
+out/
+cmake-build-*/
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+
+# ---- Simulation output (logs, telemetry dumps) ----
+logs/
+*.csv
+*.log
+
+# ---- Dear ImGui runtime state ----
+imgui.ini
+
+# ---- Compiled shader objects (keep .hlsl source only) ----
+*.cso
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.vscode/
