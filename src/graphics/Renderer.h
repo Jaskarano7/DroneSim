@@ -23,6 +23,9 @@ public:
     // Presents the frame to the screen.
     void EndFrame();
 
+    ID3D11Device* GetDevice()  const { return m_device.Get(); }
+    ID3D11DeviceContext* GetContext() const { return m_context.Get(); }
+
 private:
     void CreateDeviceAndSwapChain(HWND hwnd, int width, int height);
     void CreateBackBufferViews();

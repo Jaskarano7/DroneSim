@@ -10,6 +10,7 @@ add_executable(DroneSim WIN32
     src/app/main.cpp
     src/app/Window.cpp
     src/graphics/Renderer.cpp
+    src/graphics/DebugDraw.cpp
 )
 
 target_include_directories(DroneSim PRIVATE src)

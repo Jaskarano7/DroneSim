@@ -1,24 +1,8 @@
 #include "graphics/Renderer.h"
+#include "graphics/D3DUtil.h"
 
 #include <stdexcept>
 #include <string>
-
-namespace
-{
-    // Turns a failed HRESULT into an exception so errors are never silent.
-    void ThrowIfFailed(HRESULT hr, const char* what)
-    {
-        if (FAILED(hr))
-        {
-            throw std::runtime_error(
-                std::string(what) + " failed, HRESULT = 0x" + [&] {
-                    char buf[16];
-                    sprintf_s(buf, "%08X", static_cast<unsigned>(hr));
-                    return std::string(buf);
-                }());
-        }
-    }
-}
 
 Renderer::Renderer(HWND hwnd, int width, int height)
     : m_width(width), m_height(height)

@@ -1,4 +1,5 @@
 #include "Window.h"
+#include <windowsx.h>   // GET_X_LPARAM, GET_Y_LPARAM
 
 #include <stdexcept>
 
@@ -66,6 +67,15 @@ bool Window::ConsumeResized()
     return resized;
 }
 
+Window::MouseState Window::ConsumeMouse()
+{
+    MouseState result = m_mouse;
+    m_mouse.dx = 0.0f;
+    m_mouse.dy = 0.0f;
+    m_mouse.wheel = 0.0f;
+    return result;
+}
+
 LRESULT CALLBACK Window::StaticWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     Window* self = nullptr;
@@ -117,6 +127,45 @@ LRESULT Window::HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
         }
         break;
+
+    case WM_LBUTTONDOWN:
+        m_mouse.left = true;
+        SetCapture(hwnd);
+        return 0;
+
+    case WM_LBUTTONUP:
+        m_mouse.left = false;
+        if (!m_mouse.right) ReleaseCapture();
+        return 0;
+
+    case WM_RBUTTONDOWN:
+        m_mouse.right = true;
+        SetCapture(hwnd);
+        return 0;
+
+    case WM_RBUTTONUP:
+        m_mouse.right = false;
+        if (!m_mouse.left) ReleaseCapture();
+        return 0;
+
+    case WM_MOUSEMOVE:
+    {
+        const int x = GET_X_LPARAM(lParam);
+        const int y = GET_Y_LPARAM(lParam);
+        if (m_haveLast)
+        {
+            m_mouse.dx += static_cast<float>(x - m_lastX);
+            m_mouse.dy += static_cast<float>(y - m_lastY);
+        }
+        m_lastX = x;
+        m_lastY = y;
+        m_haveLast = true;
+        return 0;
+    }
+
+    case WM_MOUSEWHEEL:
+        m_mouse.wheel += static_cast<float>(GET_WHEEL_DELTA_WPARAM(wParam)) / static_cast<float>(WHEEL_DELTA);
+        return 0;
 
     case WM_DESTROY:
         m_hwnd = nullptr;
