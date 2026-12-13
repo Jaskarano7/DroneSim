@@ -11,6 +11,10 @@ add_executable(DroneSim WIN32
     src/app/Window.cpp
     src/graphics/Renderer.cpp
     src/graphics/DebugDraw.cpp
+    src/graphics/Shader.cpp
+    src/graphics/Mesh.cpp
+    src/graphics/MeshRenderer.cpp
+    src/graphics/DroneModel.cpp
 )
 
 target_include_directories(DroneSim PRIVATE src)
@@ -18,3 +22,12 @@ target_include_directories(DroneSim PRIVATE src)
 target_compile_definitions(DroneSim PRIVATE UNICODE _UNICODE)
 
 target_link_libraries(DroneSim PRIVATE d3d11 dxgi d3dcompiler)
+
+# Copy shaders next to the executable on every build (so editing an .hlsl and pressing F5 picks it up).
+add_custom_target(CopyShaders ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_SOURCE_DIR}/shaders"
+            "$<TARGET_FILE_DIR:DroneSim>/shaders"
+    COMMENT "Copying shaders"
+)
+add_dependencies(DroneSim CopyShaders)

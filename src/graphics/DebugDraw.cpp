@@ -1,65 +1,21 @@
 #include "graphics/DebugDraw.h"
 #include "graphics/D3DUtil.h"
+#include "graphics/Shader.h"
 
 #include <d3dcompiler.h>
 
 #include <algorithm>
 #include <cstring>
 
-namespace
-{
-    const char* kShaderSource = R"hlsl(
-cbuffer Frame : register(b0)
-{
-    float4x4 viewProj;
-};
-
-struct VSIn  { float3 pos : POSITION; float4 col : COLOR; };
-struct VSOut { float4 pos : SV_POSITION; float4 col : COLOR; };
-
-VSOut VSMain(VSIn i)
-{
-    VSOut o;
-    o.pos = mul(float4(i.pos, 1.0), viewProj);
-    o.col = i.col;
-    return o;
-}
-
-float4 PSMain(VSOut i) : SV_Target
-{
-    return i.col;
-}
-)hlsl";
-
-    Microsoft::WRL::ComPtr<ID3DBlob> Compile(const char* entry, const char* target)
-    {
-        UINT flags = D3DCOMPILE_ENABLE_STRICTNESS;
-#ifdef _DEBUG
-        flags |= D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION;
-#endif
-        Microsoft::WRL::ComPtr<ID3DBlob> code, errors;
-        HRESULT hr = D3DCompile(kShaderSource, strlen(kShaderSource), "DebugDraw",
-            nullptr, nullptr, entry, target, flags, 0, &code, &errors);
-        if (FAILED(hr))
-        {
-            std::string msg = "Shader compile failed: ";
-            if (errors)
-                msg += static_cast<const char*>(errors->GetBufferPointer());
-            throw std::runtime_error(msg);
-        }
-        return code;
-    }
-}
-
 DebugDraw::DebugDraw(ID3D11Device* device, ID3D11DeviceContext* context)
     : m_context(context)
 {
-    auto vsCode = Compile("VSMain", "vs_5_0");
-    auto psCode = Compile("PSMain", "ps_5_0");
+    ComPtr<ID3DBlob> vsBlob = CompileShaderFromFile(L"debug_line.hlsl", "VSMain", "vs_5_0");
+    ComPtr<ID3DBlob> psBlob = CompileShaderFromFile(L"debug_line.hlsl", "PSMain", "ps_5_0");
 
-    ThrowIfFailed(device->CreateVertexShader(vsCode->GetBufferPointer(), vsCode->GetBufferSize(), nullptr, &m_vs),
+    ThrowIfFailed(device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), nullptr, &m_vs),
         "CreateVertexShader");
-    ThrowIfFailed(device->CreatePixelShader(psCode->GetBufferPointer(), psCode->GetBufferSize(), nullptr, &m_ps),
+    ThrowIfFailed(device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), nullptr, &m_ps),
         "CreatePixelShader");
 
     const D3D11_INPUT_ELEMENT_DESC layout[] =
@@ -67,7 +23,7 @@ DebugDraw::DebugDraw(ID3D11Device* device, ID3D11DeviceContext* context)
         { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 0,  D3D11_INPUT_PER_VERTEX_DATA, 0 },
         { "COLOR",    0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
     };
-    ThrowIfFailed(device->CreateInputLayout(layout, 2, vsCode->GetBufferPointer(), vsCode->GetBufferSize(), &m_layout),
+    ThrowIfFailed(device->CreateInputLayout(layout, 2, vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), &m_layout),
         "CreateInputLayout");
 
     D3D11_BUFFER_DESC vbDesc = {};
