@@ -1,61 +1,23 @@
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <Windows.h>
+#include "app/Window.h"
+#include "graphics/Renderer.h"
 
-LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 {
-	switch (msg)
-	{
-	case WM_DESTROY:
-		PostQuitMessage(0);
-		return 0;
-	}
+    Window window(hInstance, L"DroneSim", 1280, 720);
+    Renderer renderer(window.GetHandle(), window.GetWidth(), window.GetHeight());
 
-	return DefWindowProcW(hwnd, msg, wParam, lParam);
-}
+    const float clearColor[4] = { 0.1f, 0.15f, 0.25f, 1.0f };
 
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
-{
-	const wchar_t* className = L"DroneSimWindowClass";
-	
-	WNDCLASSEXW wc = {};
-	wc.cbSize = sizeof(wc);
-	wc.style = CS_HREDRAW | CS_VREDRAW;
-	wc.lpfnWndProc = WndProc;
-	wc.hInstance = hInstance;
-	wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-	wc.lpszClassName = className;
+    while (window.PumpMessages())
+    {
+        if (window.ConsumeResized())
+            renderer.Resize(window.GetWidth(), window.GetHeight());
 
-	if (!RegisterClassExW(&wc))
-		return -1;
+        // Later: step the simulation in fixed timesteps here.
 
-	RECT rect = { 0, 0, 1280, 720 };
-	AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, FALSE);
+        renderer.BeginFrame(clearColor);
+        renderer.EndFrame();
+    }
 
-	HWND hwnd = CreateWindowExW(
-		0, className, L"DroneSim", WS_OVERLAPPEDWINDOW,
-		CW_USEDEFAULT, CW_USEDEFAULT,
-		rect.right - rect.left, rect.bottom - rect.top,
-		nullptr, nullptr, hInstance, nullptr);
-
-	if (!hwnd)
-		return -1;
-
-	ShowWindow(hwnd, nCmdShow);
-	UpdateWindow(hwnd);
-
-	bool running = true;
-	while (running)
-	{
-		MSG msg;
-		while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
-		{
-			if (msg.message == WM_QUIT)
-				running = false;
-
-			TranslateMessage(&msg);
-			DispatchMessageW(&msg);
-		}
-	}
-	return 0;
+    return 0;
 }

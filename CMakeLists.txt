@@ -6,7 +6,13 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_executable(DroneSim WIN32 src/app/main.cpp)
+add_executable(DroneSim WIN32
+    src/app/main.cpp
+    src/app/Window.cpp
+    src/graphics/Renderer.cpp
+)
+
+target_include_directories(DroneSim PRIVATE src)
 
 target_compile_definitions(DroneSim PRIVATE UNICODE _UNICODE)
 
