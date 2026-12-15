@@ -1,7 +1,9 @@
 #include <cmath>
 #include <cstdio>
+#include <numbers>
 
 #include "math/Vec3.h"
+#include "math/Mat3.h"
 
 static int g_failures = 0;
 
@@ -16,6 +18,8 @@ static int g_failures = 0;
         }                                                                  \
     } while (0)
 
+static constexpr double kPi = std::numbers::pi;
+
 // Never compare doubles with ==. Compare with a small tolerance.
 static bool Near(double a, double b, double eps = 1e-12)
 {
@@ -25,6 +29,27 @@ static bool Near(double a, double b, double eps = 1e-12)
 static bool Near(const sim::Vec3& a, const sim::Vec3& b, double eps = 1e-12)
 {
     return Near(a.x, b.x, eps) && Near(a.y, b.y, eps) && Near(a.z, b.z, eps);
+}
+
+static bool Near(const sim::Mat3& a, const sim::Mat3& b, double eps = 1e-12)
+{
+    for (int i = 0; i < 3; ++i)
+    {
+        for (int j = 0; j < 3; ++j)
+        {
+            if (!Near(a.m[i][j], b.m[i][j], eps))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// Build a matrix from three ROWS (handy for writing hand-computed matrices).
+static sim::Mat3 FromRows(const sim::Vec3& r0, const sim::Vec3& r1, const sim::Vec3& r2)
+{
+    return sim::Transpose(sim::FromColumns(r0, r1, r2));
 }
 
 // ---------------------------------------------------------------------------
@@ -110,12 +135,138 @@ static void TestLengthAndNormalized()
     CHECK(Near(Normalized(Vec3{ 0, 0, 0 }), Vec3{ 0, 0, 0 }));
 }
 
+// ---------------------------------------------------------------------------
+// Mat3 tests
+// ---------------------------------------------------------------------------
+
+static void TestMat3Basics()
+{
+    using sim::Mat3;
+    using sim::Vec3;
+
+    // Identity times a vector leaves it unchanged
+    CHECK(Near(sim::Identity() * Vec3 { 1, 2, 3 }, Vec3{ 1, 2, 3 }));
+
+    // The matrix from Lesson 1 (nose along +Y) applied to (1, 2, 0)
+    const Mat3 yaw90 = FromRows(Vec3{ 0, -1, 0 }, Vec3{ 1, 0, 0 }, Vec3{ 0, 0, 1 });
+    CHECK(Near(yaw90 * Vec3{ 1, 2, 0 }, Vec3{ -2, 1, 0 }));
+
+    // FromColumns / Column / Row
+    const Mat3 M = sim::FromColumns(Vec3{ 1, 2, 3 }, Vec3{ 4, 5, 6 }, Vec3{ 7, 8, 9 });
+    CHECK(Near(sim::Column(M, 0), Vec3{ 1, 2, 3 }));
+    CHECK(Near(sim::Column(M, 1), Vec3{ 4, 5, 6 }));
+    CHECK(Near(sim::Column(M, 2), Vec3{ 7, 8, 9 }));
+    CHECK(Near(sim::Row(M, 0), Vec3{ 1, 4, 7 }));
+    CHECK(Near(sim::Row(M, 1), Vec3{ 2, 5, 8 }));
+    CHECK(Near(sim::Row(M, 2), Vec3{ 3, 6, 9 }));
+}
+
+static void TestMat3Multiply()
+{
+    using sim::Mat3;
+    using sim::Vec3;
+
+    // Non-symmetric matrices, so order mistakes cannot hide.
+    const Mat3 A = FromRows(Vec3{ 1, 2, 0 }, Vec3{ 0, 1, 3 }, Vec3{ 4, 0, 1 });
+    const Mat3 B = FromRows(Vec3{ 2, 0, 1 }, Vec3{ 1, 1, 0 }, Vec3{ 0, 3, 1 });
+
+    // Hand-computed products
+    const Mat3 AB = FromRows(Vec3{ 4, 2, 1 }, Vec3{ 1, 10, 3 }, Vec3{ 8, 3, 5 });
+    const Mat3 BA = FromRows(Vec3{ 6, 4, 1 }, Vec3{ 1, 3, 3 }, Vec3{ 4, 3, 10 });
+    CHECK(Near(A * B, AB));
+    CHECK(Near(B * A, BA));
+    CHECK(!Near(A * B, B * A)); // order matters
+
+    // (A*B)*v = A*(B*v): the product means "B first, then A"
+    const Vec3 v{ 1, 2, 3 };
+    CHECK(Near((A * B) * v, A * (B * v)));
+    CHECK(Near((A * B) * v, Vec3{ 11, 30, 29 }));
+
+    // Identity is neutral on both sides
+    CHECK(Near(sim::Identity() * A, A));
+    CHECK(Near(A * sim::Identity(), A));
+}
+
+static void TestMat3TransposeAndDeterminant()
+{
+    using sim::Mat3;
+    using sim::Vec3;
+
+    const Mat3 A = FromRows(Vec3{ 1, 2, 0 }, Vec3{ 0, 1, 3 }, Vec3{ 4, 0, 1 });
+    const Mat3 AT = FromRows(Vec3{ 1, 0, 4 }, Vec3{ 2, 1, 0 }, Vec3{ 0, 3, 1 });
+    CHECK(Near(sim::Transpose(A), AT));
+    CHECK(Near(sim::Transpose(sim::Transpose(A)), A));
+
+    // Determinants
+    CHECK(Near(sim::Determinant(sim::Identity()), 1.0));
+    CHECK(Near(sim::Determinant(A), 25.0)); // by the Lesson 1 formula
+    CHECK(Near(sim::Determinant(FromRows(Vec3{ 1, 0, 0 }, Vec3{ 0, -1, 0 }, Vec3{ 0, 0, -1 })), 1.0)); // FRD <-> FLU
+    CHECK(Near(sim::Determinant(FromRows(Vec3{ 1, 0, 0 }, Vec3{ 0, -1, 0 }, Vec3{ 0, 0, 1 })), -1.0)); // single flip: a mirror
+    CHECK(Near(sim::Determinant(FromRows(Vec3{ 0, 1, 0 }, Vec3{ 1, 0, 0 }, Vec3{ 0, 0, -1 })), 1.0));  // NED <-> ENU
+}
+
+static void TestRotations()
+{
+    using sim::Mat3;
+    using sim::Vec3;
+    using sim::RotX;
+    using sim::RotY;
+    using sim::RotZ;
+
+    const Vec3 x{ 1, 0, 0 };
+    const Vec3 y{ 0, 1, 0 };
+
+    // Exact values
+    CHECK(Near(RotX(0.0), sim::Identity()));
+    CHECK(Near(RotZ(kPi / 2) * x, Vec3{ 0, 1, 0 }));   // yaw left: nose from +X toward +Y
+    CHECK(Near(RotZ(kPi / 2) * y, Vec3{ -1, 0, 0 }));
+    CHECK(Near(RotX(kPi / 2) * y, Vec3{ 0, 0, 1 }));   // roll: left axis swings toward up
+
+    // Task C: column 0 of RotY(90 deg) is the nose axis in world coordinates.
+    // A positive turn about Y pitches the nose DOWN, so it points along -Z.
+    CHECK(Near(sim::Column(RotY(kPi / 2), 0), Vec3{ 0, 0, -1 }));
+    CHECK(Near(RotY(kPi / 2) * x, Vec3{ 0, 0, -1 }));
+
+    // Task E: the order of rotations matters
+    const Vec3 rollThenYaw = RotZ(kPi / 2) * (RotX(kPi / 2) * x);
+    const Vec3 yawThenRoll = RotX(kPi / 2) * (RotZ(kPi / 2) * x);
+    CHECK(Near(rollThenYaw, Vec3{ 0, 1, 0 }));
+    CHECK(Near(yawThenRoll, Vec3{ 0, 0, 1 }));
+    CHECK(!Near(rollThenYaw, yawThenRoll));
+
+    // Composition equals sequence
+    const Vec3 v{ 1, 2, 3 };
+    CHECK(Near((RotZ(0.7) * RotX(-1.1)) * v, RotZ(0.7) * (RotX(-1.1) * v)));
+
+    // Turns about the same axis add up, and a turn undone by the opposite angle gives identity
+    CHECK(Near(RotZ(0.4) * RotZ(0.9), RotZ(1.3)));
+    CHECK(Near(RotY(0.8) * RotY(-0.8), sim::Identity()));
+
+    // Properties for many angles: orthonormal, determinant +1, lengths preserved
+    const double angles[] = { 0.0, 0.3, 1.2, kPi / 2, kPi, -2.0 };
+    const Vec3 w{ 1, -2, 3 };
+    for (double a : angles)
+    {
+        const Mat3 rots[] = { RotX(a), RotY(a), RotZ(a) };
+        for (const Mat3& R : rots)
+        {
+            CHECK(Near(sim::Transpose(R) * R, sim::Identity())); // R^T R = I
+            CHECK(Near(sim::Determinant(R), 1.0));                // proper rotation
+            CHECK(Near(sim::Length(R * w), sim::Length(w)));      // no stretching
+        }
+    }
+}
+
 int main()
 {
     TestArithmetic();
     TestDot();
     TestCross();
     TestLengthAndNormalized();
+    TestMat3Basics();
+    TestMat3Multiply();
+    TestMat3TransposeAndDeterminant();
+    TestRotations();
 
     if (g_failures == 0)
     {
