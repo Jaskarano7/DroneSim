@@ -31,3 +31,10 @@ add_custom_target(CopyShaders ALL
     COMMENT "Copying shaders"
 )
 add_dependencies(DroneSim CopyShaders)
+
+# ---- Unit tests (no DirectX, no graphics) ----
+enable_testing()
+add_executable(MathTests tests/math_tests.cpp)
+target_include_directories(MathTests PRIVATE src)
+target_compile_features(MathTests PRIVATE cxx_std_20)
+add_test(NAME MathTests COMMAND MathTests)
