@@ -59,6 +59,17 @@ In our convention:
 - Pitch (about Y, left): positive = nose DOWN.
 - Yaw (about Z, up): positive = counter-clockwise seen from above (nose turns left).
 
+## Euler angles
+
+- Sequence: ZYX (yaw, then pitch, then roll, about the moving body axes).
+  R_WB = Rz(yaw) * Ry(pitch) * Rx(roll)
+- Angles in radians in code (degrees only for display or user input).
+- Ranges: roll and yaw in (-pi, pi], pitch in [-pi/2, pi/2].
+- Signs: positive roll = right side down, positive pitch = nose DOWN, positive yaw = counter-clockwise from above.
+- Nose axis in the world: nose_W = (cos(yaw)cos(pitch), sin(yaw)cos(pitch), -sin(pitch)).
+- Euler angles are for input, display and logging only. They are never the stored orientation.
+- Gimbal lock: at pitch = +-90 degrees, roll and yaw cannot be separated (only their difference or sum is defined). Extracting angles there is unreliable; ToEulerZYX sets roll = 0 and puts the remaining rotation into yaw.
+
 ## PX4 conventions (for the future adapter)
 
 | | PX4 | Ours |

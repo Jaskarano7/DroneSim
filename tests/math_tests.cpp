@@ -4,6 +4,7 @@
 
 #include "math/Vec3.h"
 #include "math/Mat3.h"
+#include "math/Euler.h"
 
 static int g_failures = 0;
 
@@ -255,6 +256,25 @@ static void TestRotations()
             CHECK(Near(sim::Length(R * w), sim::Length(w)));      // no stretching
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Euler tests
+// ---------------------------------------------------------------------------
+
+static void TestEuler()
+{
+    using sim::EulerZYX;
+    using sim::Mat3;
+    using sim::Vec3;
+
+    // Zero angles give the identity
+    CHECK(Near(sim::FromEulerZYX(EulerZYX{ 0, 0, 0 }), sim::Identity()));
+
+    // Yaw only equals RotZ
+    CHECK(Near(sim::FromEulerZYX(EulerZYX{ 0, 0, kPi / 2 }), sim::RotZ(kPi / 2)));
+
+    // TODO: your tests (list below)
 }
 
 int main()
