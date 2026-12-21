@@ -103,7 +103,16 @@ Conversion of vectors (change of basis, the drone does not move):
 
 Both determinants are +1: each is a proper rotation, not a mirror. Any conversion with determinant -1 is a bug (for example flipping only one axis).
 
-Converting an orientation (a pose) involves both the world change (NED/ENU) and the body change (FRD/FLU). It is more than converting a single vector. It is derived in the rotation-matrix lesson and must be unit tested.
+Converting an orientation involves both the world change (NED/ENU) and the body change (FRD/FLU):
+
+- R_ENU_FLU = C_ENU_NED * R_NED_FRD * C_FRD_FLU, with C_ENU_NED = [0 1 0; 1 0 0; 0 0 -1] and C_FRD_FLU = diag(1, -1, -1).
+- World conversion on the left, body conversion on the right. They are different matrices; never use the same one on both sides.
+- The reverse direction has the same shape, because both matrices are their own inverse.
+- Quaternions are converted through the matrix.
+- In the simulator, "forward" in the world frame means East. A PX4 level drone facing North is Rz(90 degrees) in our world.
+- For a PX4 orientation with Euler angles (yaw psi, pitch theta, roll phi) in ZYX order, ours are: yaw = 90 deg - psi, pitch = -theta, roll = phi.
+- Angular velocity converts like an ordinary vector because both conversions have determinant +1.
+- Code: src/math/FrameConversion.h. Only the PX4 adapter may include it.
 
 ## Math library notes (DirectXMath)
 

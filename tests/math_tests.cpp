@@ -6,6 +6,7 @@
 #include "math/Mat3.h"
 #include "math/Euler.h"
 #include "math/Quat.h"
+#include "math/FrameConversion.h"
 
 static int g_failures = 0;
 
@@ -310,6 +311,24 @@ static void TestQuat()
     // TODO: your tests (list below)
 }
 
+// ---------------------------------------------------------------------------
+// Frame conversion tests
+// ---------------------------------------------------------------------------
+
+static void TestFrameConversion()
+{
+    using sim::Mat3;
+    using sim::Vec3;
+
+    // Bird from Lesson 1: 5 ahead, 2 right, 3 above. FRD (5, 2, -3) -> FLU (5, -2, 3)
+    CHECK(Near(sim::FrdToFlu(Vec3{ 5, 2, -3 }), Vec3{ 5, -2, 3 }));
+
+    // Level PX4 drone facing North has R_px4 = I. Ours must be Rz(90 degrees).
+    CHECK(Near(sim::OrientationNedFrdToEnuFlu(sim::Identity()), sim::RotZ(kPi / 2)));
+
+    // TODO: your tests (list below)
+}
+
 int main()
 {
     TestArithmetic();
@@ -322,6 +341,7 @@ int main()
     TestRotations();
     TestEuler();
     TestQuat();
+    TestFrameConversion();
 
     if (g_failures == 0)
     {
