@@ -5,6 +5,7 @@
 #include "math/Vec3.h"
 #include "math/Mat3.h"
 #include "math/Euler.h"
+#include "math/Quat.h"
 
 static int g_failures = 0;
 
@@ -45,6 +46,18 @@ static bool Near(const sim::Mat3& a, const sim::Mat3& b, double eps = 1e-12)
         }
     }
     return true;
+}
+
+static bool Near(const sim::Quat& a, const sim::Quat& b, double eps = 1e-12)
+{
+    return Near(a.w, b.w, eps) && Near(a.x, b.x, eps) && Near(a.y, b.y, eps) && Near(a.z, b.z, eps);
+}
+
+// q and -q are the same rotation, so accept both.
+static bool SameRotation(const sim::Quat& a, const sim::Quat& b, double eps = 1e-12)
+{
+    const sim::Quat nb{ -b.w, -b.x, -b.y, -b.z };
+    return Near(a, b, eps) || Near(a, nb, eps);
 }
 
 // Build a matrix from three ROWS (handy for writing hand-computed matrices).
@@ -277,6 +290,26 @@ static void TestEuler()
     // TODO: your tests (list below)
 }
 
+// ---------------------------------------------------------------------------
+// Quaternion tests
+// ---------------------------------------------------------------------------
+
+static void TestQuat()
+{
+    using sim::Quat;
+    using sim::Vec3;
+    const double c = std::sqrt(0.5); // cos 45 = sin 45
+
+    // The identity (default) leaves a vector unchanged
+    CHECK(Near(sim::Rotate(Quat{}, Vec3{ 1, 2, 3 }), Vec3{ 1, 2, 3 }));
+
+    // Task 4: 90 degrees about Z sends x to y
+    const Quat qz90{ c, 0, 0, c };
+    CHECK(Near(sim::Rotate(qz90, Vec3{ 1, 0, 0 }), Vec3{ 0, 1, 0 }));
+
+    // TODO: your tests (list below)
+}
+
 int main()
 {
     TestArithmetic();
@@ -287,6 +320,8 @@ int main()
     TestMat3Multiply();
     TestMat3TransposeAndDeterminant();
     TestRotations();
+    TestEuler();
+    TestQuat();
 
     if (g_failures == 0)
     {

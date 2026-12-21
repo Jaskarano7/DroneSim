@@ -70,6 +70,17 @@ In our convention:
 - Euler angles are for input, display and logging only. They are never the stored orientation.
 - Gimbal lock: at pitch = +-90 degrees, roll and yaw cannot be separated (only their difference or sum is defined). Extracting angles there is unreliable; ToEulerZYX sets roll = 0 and puts the remaining rotation into yaw.
 
+## Quaternions
+
+- Hamilton convention, component order (w, x, y, z), double precision.
+- q_WB represents the same rotation as R_WB: v_W = Rotate(q_WB, v_B).
+- Identity quaternion is (1, 0, 0, 0). Orientation quaternions always have unit length; normalize after every integration step.
+- Product: q_WC = q_WB * q_BC. The rightmost quaternion is applied first (same rule as matrices).
+- q and -q are the same orientation. Never compare quaternions with ==; use a "same rotation" check that accepts q or -q.
+- The stored orientation of the drone is a quaternion. Euler angles are for input, display and logging only. Matrices are computed on demand (for example for rendering).
+- Other libraries: DirectXMath stores quaternions as (x, y, z, w) and uses row-vector multiplication order. PX4's attitude quaternion is (w, x, y, z) Hamilton and rotates FRD body vectors into the NED world. All such conversions happen only at the boundaries (renderer, PX4 adapter).
+
+
 ## PX4 conventions (for the future adapter)
 
 | | PX4 | Ours |
@@ -120,5 +131,4 @@ Mitigation:
 
 ## Still to decide
 
-- Euler angle order and its sign conventions (to be decided in the Euler angles lesson).
-- Quaternion convention (component order, Hamilton vs JPL, handling of the DirectXMath quaternion layout), to be decided in the quaternion lesson.
+None at the moment.
