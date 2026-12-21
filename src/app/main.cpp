@@ -5,6 +5,10 @@
 #include "graphics/Mesh.h"
 #include "graphics/MeshRenderer.h"
 #include "graphics/DroneModel.h"
+#include "graphics/PoseToMatrix.h"
+
+#include "math/Pose.h"
+#include "math/Euler.h"
 
 #include <exception>
 
@@ -46,14 +50,17 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			DirectX::XMMATRIX view = camera.View();
 			DirectX::XMMATRIX proj = camera.Proj(aspect);
 			meshRenderer.BeginFrame(view * proj, { 0.4f, 0.3f, -1.0f });   // light travels mostly downward (-Z)
-			
-			// TEMPORARY: fake pose to check orientation. Replaced by simulation state later.
-			static float testYaw = 0.0f;
-			testYaw += 0.005f;   // radians per frame, throwaway
-			DirectX::XMVECTOR q = DirectX::XMQuaternionRotationAxis(DirectX::XMVectorSet(0, 0, 1, 0), testYaw);
-			DirectX::XMMATRIX bodyToWorld = DirectX::XMMatrixRotationQuaternion(q)
-				* DirectX::XMMatrixTranslation(0.0f, 0.0f, 0.5f);
-			droneModel.Draw(meshRenderer, bodyToWorld);
+
+			// TEMPORARY: fake pose, built with our own math types (Pose, quaternion, Euler angles).
+			// Replaced by simulation state later.
+			static double testYaw = 0.0;
+			testYaw += 0.005;   // radians per frame, throwaway (frame-rate dependent on purpose)
+
+			sim::Pose pose;
+			pose.p_W  = sim::Vec3{ 0.0, 0.0, 0.5 };
+			pose.q_WB = sim::QuatFromEulerZYX(sim::EulerZYX{ 0.0, 0.0, testYaw });   // roll, pitch, yaw
+
+			droneModel.Draw(meshRenderer, PoseToXMMatrix(pose));
 
 			debug.Flush(camera.View() * camera.Proj(aspect));
 

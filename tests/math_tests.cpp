@@ -7,6 +7,7 @@
 #include "math/Euler.h"
 #include "math/Quat.h"
 #include "math/FrameConversion.h"
+#include "math/Pose.h"
 
 static int g_failures = 0;
 
@@ -329,6 +330,36 @@ static void TestFrameConversion()
     // TODO: your tests (list below)
 }
 
+// ---------------------------------------------------------------------------
+// Pose tests
+// ---------------------------------------------------------------------------
+
+static void TestPose()
+{
+    using sim::Pose;
+    using sim::Vec3;
+
+    // Default pose: at the origin, no rotation
+    Pose p0;
+    CHECK(Near(sim::TransformPoint(p0, Vec3{ 1, 2, 3 }), Vec3{ 1, 2, 3 }));
+
+    // Checkpoint quiz question: drone at (10,0,0), yawed 90 degrees, motor 1 m ahead -> (10,1,0)
+    Pose p1;
+    p1.p_W = Vec3{ 10, 0, 0 };
+    p1.q_WB = sim::QuatFromAxisAngle(Vec3{ 0, 0, 1 }, kPi / 2);
+    CHECK(Near(sim::TransformPoint(p1, Vec3{ 1, 0, 0 }), Vec3{ 10, 1, 0 }));
+
+    // A free vector is rotated only (no translation)
+    CHECK(Near(sim::RotateToWorld(p1, Vec3{ 3, 0, 0 }), Vec3{ 0, 3, 0 }));
+
+    // Agrees with the matrix formula p_W = p_drone_W + R_WB * p_B
+    Pose p2;
+    p2.p_W = Vec3{ 1, -2, 3 };
+    p2.q_WB = sim::QuatFromEulerZYX(sim::EulerZYX{ 0.3, -0.5, 1.2 });
+    const Vec3 pB{ 0.225, 0.1, -0.05 };
+    CHECK(Near(sim::TransformPoint(p2, pB), p2.p_W + sim::ToMat3(p2.q_WB) * pB));
+}
+
 int main()
 {
     TestArithmetic();
@@ -342,6 +373,7 @@ int main()
     TestEuler();
     TestQuat();
     TestFrameConversion();
+    TestPose();
 
     if (g_failures == 0)
     {
