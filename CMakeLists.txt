@@ -38,3 +38,7 @@ add_executable(MathTests tests/math_tests.cpp)
 target_include_directories(MathTests PRIVATE src)
 target_compile_features(MathTests PRIVATE cxx_std_20)
 add_test(NAME MathTests COMMAND MathTests)
+
+add_executable(PhysicsTests tests/physics_tests.cpp)
+target_include_directories(PhysicsTests PRIVATE src)
+add_test(NAME PhysicsTests COMMAND PhysicsTests)
