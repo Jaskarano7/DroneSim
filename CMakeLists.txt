@@ -42,3 +42,7 @@ add_test(NAME MathTests COMMAND MathTests)
 add_executable(PhysicsTests tests/physics_tests.cpp)
 target_include_directories(PhysicsTests PRIVATE src)
 add_test(NAME PhysicsTests COMMAND PhysicsTests)
+
+add_executable(DynamicsTests tests/dynamics_tests.cpp)
+target_include_directories(DynamicsTests PRIVATE src)
+add_test(NAME DynamicsTests COMMAND DynamicsTests)
