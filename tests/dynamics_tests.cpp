@@ -9,6 +9,7 @@
 #include "math/Vec3.h"
 #include "physics/Integrator.h"
 #include "physics/RigidBody.h"
+#include "sim/FixedStepper.h"
 
 using namespace sim;
 
@@ -265,6 +266,51 @@ static void TestQuaternionStaysNormalised()
     CHECK(Near(longLen, 1.0, 1e-12));
 }
 
+// The accumulator: exact bookkeeping with binary-exact numbers, and frame-rate independence.
+static void TestFixedStepper()
+{
+    // dt = 0.5, frames of 0.75 s (all exactly representable in binary).
+    FixedStepper fs;
+    fs.dt = 0.5;
+    fs.maxFrameTime = 1.0;
+
+    int calls = 0;
+    auto count = [&](double h) { CHECK(h == 0.5); ++calls; };
+
+    CHECK(fs.Advance(0.75, count) == 1);   // 0.75 -> one step, 0.25 left in the bank
+    CHECK(fs.accumulator == 0.25);
+    CHECK(fs.Alpha() == 0.5);
+
+    CHECK(fs.Advance(0.75, count) == 2);   // 0.25 + 0.75 = 1.0 -> two steps, bank empty
+    CHECK(fs.accumulator == 0.0);
+    CHECK(calls == 3);
+
+    CHECK(fs.Advance(0.25, count) == 0);   // too short for a step: nothing happens, time is banked
+    CHECK(fs.accumulator == 0.25);
+
+    // A huge frame (a debugger pause) is capped at maxFrameTime = 1.0 -> 2 steps, not 20.
+    fs.accumulator = 0.0;
+    CHECK(fs.Advance(10.0, count) == 2);
+
+    // Negative frame time does nothing.
+    CHECK(fs.Advance(-1.0, count) == 0);
+
+    // Frame-rate independence: 10 s of real time at 60 fps and at 144 fps gives the same
+    // number of physics steps (within one step) and therefore the same simulated time.
+    const double rates[2] = { 60.0, 144.0 };
+    for (double fps : rates)
+    {
+        FixedStepper s;
+        s.dt = 0.002;
+        int total = 0;
+        const int frames = static_cast<int>(10.0 * fps);
+        for (int i = 0; i < frames; ++i)
+            total += s.Advance(1.0 / fps, [](double) {});
+        CHECK(std::fabs(total * s.dt - 10.0) <= s.dt + 1e-9);
+        CHECK(s.accumulator >= 0.0 && s.accumulator < s.dt);
+    }
+}
+
 int main()
 {
     TestFreeFallAgainstFormulas();
@@ -276,6 +322,7 @@ int main()
     std::printf("Energy drift (torque-free tumble):\n");
     TestEnergyDrift();
     TestQuaternionStaysNormalised();
+    TestFixedStepper();
 
     if (g_failures == 0)
     {
