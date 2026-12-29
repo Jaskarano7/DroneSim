@@ -7,6 +7,9 @@
 #include "graphics/DroneModel.h"
 #include "graphics/PoseToMatrix.h"
 
+#include "drone/Mixer.h"
+#include "drone/MotorLag.h"
+#include "drone/QuadMotors.h"
 #include "math/Pose.h"
 #include "physics/Integrator.h"
 #include "physics/RigidBody.h"
@@ -15,13 +18,13 @@
 #include <windows.h>
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <exception>
 
 namespace
 {
-	// TEMPORARY test-bench values. Mass and inertia are made-up, plausible numbers for a small quad
-	// (about 1.2 kg, 0.225 m arms). They are NOT measured. Milestone 4 replaces the keyboard input.
+	// Made-up, plausible numbers for a small quad. They are NOT measured.
 	sim::RigidBodyParams MakeParams()
 	{
 		sim::RigidBodyParams p;
@@ -36,6 +39,13 @@ namespace
 		sim::RigidBodyState s;
 		s.p_W = sim::Vec3{ 0.0, 0.0, 1.0 };   // 1 m above the origin, level, at rest
 		return s;
+	}
+
+	// All four motors already spinning at the hover speed [rad/s]
+	sim::MotorSpeeds HoverSpeeds(const sim::RigidBodyParams& body, const sim::QuadMotorParams& motor)
+	{
+		const double w = std::sqrt(body.mass * 9.81 / 4.0 / motor.k_T);
+		return { w, w, w, w };
 	}
 }
 
@@ -55,11 +65,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 		// ---- simulation ----
 		const sim::RigidBodyParams params = MakeParams();
+		const sim::QuadMotorParams motorParams;
 		sim::RigidBodyState state = MakeInitialState();
-		sim::FixedStepper stepper;                       // dt = 0.002 s (500 physics steps per second)
+		sim::MotorLag motors(0.05);                      // lag time 0.05 s
+		motors.Reset(HoverSpeeds(params, motorParams));
+		sim::FixedStepper stepper;                       // dt = 0.002 s
 		const sim::IntegratorType integrator = sim::IntegratorType::RK4;
 
-		double thrustFraction = 1.0;                     // thrust as a fraction of weight (1.0 = hover)
+		double thrustFraction = 1.0;                     // thrust as a fraction of weight
 		const double torqueMag = 0.03;                   // [N*m] while a torque key is held
 
 		// Keys only count while our window has the keyboard focus.
@@ -88,42 +101,50 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			const double frameTime = std::chrono::duration<double>(now - lastTime).count();
 			lastTime = now;
 
-			// ---- keyboard -> thrust and torque (temporary test bench) ----
+			// ---- keyboard -> wanted thrust and torque ----
 			if (keyDown(VK_UP))   thrustFraction += 0.5 * frameTime;
 			if (keyDown(VK_DOWN)) thrustFraction -= 0.5 * frameTime;
 			if (keyDown('H'))     thrustFraction = 1.0;
 			if (thrustFraction < 0.0) thrustFraction = 0.0;
 			if (thrustFraction > 2.0) thrustFraction = 2.0;
 
-			sim::BodyInput input;
-			input.force_B = sim::Vec3{ 0.0, 0.0, thrustFraction * params.mass * 9.81 };   // thrust along body +Z
-
-			if (keyDown('D')) input.torque_B.x += torqueMag;   // +roll: right side down
-			if (keyDown('A')) input.torque_B.x -= torqueMag;
-			if (keyDown('W')) input.torque_B.y += torqueMag;   // +pitch: nose down
-			if (keyDown('S')) input.torque_B.y -= torqueMag;
-			if (keyDown('E')) input.torque_B.z += torqueMag;   // +yaw: counter-clockwise from above
-			if (keyDown('Q')) input.torque_B.z -= torqueMag;
-
 			if (keyDown('R'))
 			{
 				state = MakeInitialState();
+				motors.Reset(HoverSpeeds(params, motorParams));
 				thrustFraction = 1.0;
 			}
 
-			// ---- physics: fixed timesteps, independent of the frame rate ----
+			sim::MixerCommand command;
+			command.thrust = thrustFraction * params.mass * 9.81;
+
+			if (keyDown('D')) command.torque_B.x += torqueMag;   // +roll: right side down
+			if (keyDown('A')) command.torque_B.x -= torqueMag;
+			if (keyDown('W')) command.torque_B.y += torqueMag;   // +pitch: nose down
+			if (keyDown('S')) command.torque_B.y -= torqueMag;
+			if (keyDown('E')) command.torque_B.z += torqueMag;   // +yaw: counter-clockwise
+			if (keyDown('Q')) command.torque_B.z -= torqueMag;
+
+			// ---- wanted thrust and torque -> motor speed commands ----
+			const sim::MixerResult mixed = sim::Mix(command, motorParams);
+
+			// ---- physics: fixed timesteps ----
 			stepper.Advance(frameTime, [&](double dt)
 				{
+					const sim::MotorSpeeds& actual = motors.Update(mixed.speeds, dt, motorParams);
+					const sim::BodyInput input = sim::ComputeMotorInput(actual, motorParams);
 					state = sim::Step(state, params, input, dt, integrator);
 				});
 
 			// ---- telemetry in the window title (every 10th frame) ----
 			if (++frameCounter % 10 == 0)
 			{
+				const sim::MotorSpeeds& w = motors.Speeds();
 				char title[256];
 				std::snprintf(title, sizeof(title),
-					"DroneSim | z = %.2f m | speed = %.2f m/s | thrust = %.2f x weight | |omega| = %.2f rad/s",
-					state.p_W.z, sim::Length(state.v_W), thrustFraction, sim::Length(state.omega_B));
+					"DroneSim | z %.2f m | speed %.2f m/s | rate %.2f rad/s | FL %.0f RL %.0f RR %.0f FR %.0f rad/s%s",
+					state.p_W.z, sim::Length(state.v_W), sim::Length(state.omega_B),
+					w[0], w[1], w[2], w[3], mixed.saturated ? " | SATURATED" : "");
 				SetWindowTextA(window.GetHandle(), title);
 			}
 
@@ -137,9 +158,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 			DirectX::XMMATRIX view = camera.View();
 			DirectX::XMMATRIX proj = camera.Proj(aspect);
-			meshRenderer.BeginFrame(view * proj, { 0.4f, 0.3f, -1.0f });   // light travels mostly downward (-Z)
+			meshRenderer.BeginFrame(view * proj, { 0.4f, 0.3f, -1.0f });
 
-			// The visual drone now follows the simulation state.
 			sim::Pose pose;
 			pose.p_W = state.p_W;
 			pose.q_WB = state.q_WB;
