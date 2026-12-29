@@ -51,3 +51,8 @@ add_executable(MotorTests tests/motor_tests.cpp)
 target_include_directories(MotorTests PRIVATE src)
 target_compile_features(MotorTests PRIVATE cxx_std_20)
 add_test(NAME MotorTests COMMAND MotorTests)
+
+add_executable(MixerTests tests/mixer_tests.cpp)
+target_include_directories(MixerTests PRIVATE src)
+target_compile_features(MixerTests PRIVATE cxx_std_20)
+add_test(NAME MixerTests COMMAND MixerTests)
