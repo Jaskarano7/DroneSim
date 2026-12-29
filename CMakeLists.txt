@@ -46,3 +46,8 @@ add_test(NAME PhysicsTests COMMAND PhysicsTests)
 add_executable(DynamicsTests tests/dynamics_tests.cpp)
 target_include_directories(DynamicsTests PRIVATE src)
 add_test(NAME DynamicsTests COMMAND DynamicsTests)
+
+add_executable(MotorTests tests/motor_tests.cpp)
+target_include_directories(MotorTests PRIVATE src)
+target_compile_features(MotorTests PRIVATE cxx_std_20)
+add_test(NAME MotorTests COMMAND MotorTests)
