@@ -56,3 +56,8 @@ add_executable(MixerTests tests/mixer_tests.cpp)
 target_include_directories(MixerTests PRIVATE src)
 target_compile_features(MixerTests PRIVATE cxx_std_20)
 add_test(NAME MixerTests COMMAND MixerTests)
+
+add_executable(MotorLagTests tests/motor_lag_tests.cpp)
+target_include_directories(MotorLagTests PRIVATE src)
+target_compile_features(MotorLagTests PRIVATE cxx_std_20)
+add_test(NAME MotorLagTests COMMAND MotorLagTests)
