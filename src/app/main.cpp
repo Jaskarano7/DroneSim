@@ -10,6 +10,7 @@
 #include "drone/Mixer.h"
 #include "drone/MotorLag.h"
 #include "drone/QuadMotors.h"
+#include "drone/RateController.h"
 #include "math/Pose.h"
 #include "physics/Integrator.h"
 #include "physics/RigidBody.h"
@@ -66,6 +67,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		// ---- simulation ----
 		const sim::RigidBodyParams params = MakeParams();
 		const sim::QuadMotorParams motorParams;
+		const sim::RateControllerParams rateParams;
 		sim::RigidBodyState state = MakeInitialState();
 		sim::MotorLag motors(0.05);                      // lag time 0.05 s
 		motors.Reset(HoverSpeeds(params, motorParams));
@@ -73,7 +75,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		const sim::IntegratorType integrator = sim::IntegratorType::RK4;
 
 		double thrustFraction = 1.0;                     // thrust as a fraction of weight
-		const double torqueMag = 0.03;                   // [N*m] while a torque key is held
+		const double rollPitchRate = 1.0;                // [rad/s] while a key is held
+		const double yawRate = 1.0;                      // [rad/s] while a key is held
+		bool saturated = false;
 
 		// Keys only count while our window has the keyboard focus.
 		auto keyDown = [&](int vk)
@@ -101,7 +105,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			const double frameTime = std::chrono::duration<double>(now - lastTime).count();
 			lastTime = now;
 
-			// ---- keyboard -> wanted thrust and torque ----
+			// ---- keyboard -> wanted thrust and body rates ----
 			if (keyDown(VK_UP))   thrustFraction += 0.5 * frameTime;
 			if (keyDown(VK_DOWN)) thrustFraction -= 0.5 * frameTime;
 			if (keyDown('H'))     thrustFraction = 1.0;
@@ -115,22 +119,25 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 				thrustFraction = 1.0;
 			}
 
-			sim::MixerCommand command;
-			command.thrust = thrustFraction * params.mass * 9.81;
+			sim::Vec3 omegaDes_B;   // zero when no key is held: "stop rotating"
 
-			if (keyDown('D')) command.torque_B.x += torqueMag;   // +roll: right side down
-			if (keyDown('A')) command.torque_B.x -= torqueMag;
-			if (keyDown('W')) command.torque_B.y += torqueMag;   // +pitch: nose down
-			if (keyDown('S')) command.torque_B.y -= torqueMag;
-			if (keyDown('E')) command.torque_B.z += torqueMag;   // +yaw: counter-clockwise
-			if (keyDown('Q')) command.torque_B.z -= torqueMag;
+			if (keyDown('D')) omegaDes_B.x += rollPitchRate;   // +roll: right side down
+			if (keyDown('A')) omegaDes_B.x -= rollPitchRate;
+			if (keyDown('W')) omegaDes_B.y += rollPitchRate;   // +pitch: nose down
+			if (keyDown('S')) omegaDes_B.y -= rollPitchRate;
+			if (keyDown('E')) omegaDes_B.z += yawRate;         // +yaw: counter-clockwise
+			if (keyDown('Q')) omegaDes_B.z -= yawRate;
 
-			// ---- wanted thrust and torque -> motor speed commands ----
-			const sim::MixerResult mixed = sim::Mix(command, motorParams);
-
-			// ---- physics: fixed timesteps ----
+			// ---- fixed timesteps: controller -> mixer -> motors -> physics ----
 			stepper.Advance(frameTime, [&](double dt)
 				{
+					sim::MixerCommand command;
+					command.thrust = thrustFraction * params.mass * 9.81;
+					command.torque_B = sim::ComputeRateTorque(omegaDes_B, state.omega_B, rateParams);
+
+					const sim::MixerResult mixed = sim::Mix(command, motorParams);
+					saturated = mixed.saturated;
+
 					const sim::MotorSpeeds& actual = motors.Update(mixed.speeds, dt, motorParams);
 					const sim::BodyInput input = sim::ComputeMotorInput(actual, motorParams);
 					state = sim::Step(state, params, input, dt, integrator);
@@ -139,12 +146,13 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			// ---- telemetry in the window title (every 10th frame) ----
 			if (++frameCounter % 10 == 0)
 			{
-				const sim::MotorSpeeds& w = motors.Speeds();
 				char title[256];
 				std::snprintf(title, sizeof(title),
-					"DroneSim | z %.2f m | speed %.2f m/s | rate %.2f rad/s | FL %.0f RL %.0f RR %.0f FR %.0f rad/s%s",
-					state.p_W.z, sim::Length(state.v_W), sim::Length(state.omega_B),
-					w[0], w[1], w[2], w[3], mixed.saturated ? " | SATURATED" : "");
+					"DroneSim | z %.2f m | rate want %.2f %.2f %.2f | got %.2f %.2f %.2f rad/s%s",
+					state.p_W.z,
+					omegaDes_B.x, omegaDes_B.y, omegaDes_B.z,
+					state.omega_B.x, state.omega_B.y, state.omega_B.z,
+					saturated ? " | SATURATED" : "");
 				SetWindowTextA(window.GetHandle(), title);
 			}
 

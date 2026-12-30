@@ -61,3 +61,8 @@ add_executable(MotorLagTests tests/motor_lag_tests.cpp)
 target_include_directories(MotorLagTests PRIVATE src)
 target_compile_features(MotorLagTests PRIVATE cxx_std_20)
 add_test(NAME MotorLagTests COMMAND MotorLagTests)
+
+add_executable(RateControllerTests tests/rate_controller_tests.cpp)
+target_include_directories(RateControllerTests PRIVATE src)
+target_compile_features(RateControllerTests PRIVATE cxx_std_20)
+add_test(NAME RateControllerTests COMMAND RateControllerTests)
