@@ -71,3 +71,8 @@ add_executable(AttitudeControllerTests tests/attitude_controller_tests.cpp)
 target_include_directories(AttitudeControllerTests PRIVATE src)
 target_compile_features(AttitudeControllerTests PRIVATE cxx_std_20)
 add_test(NAME AttitudeControllerTests COMMAND AttitudeControllerTests)
+
+add_executable(AltitudeControllerTests tests/altitude_controller_tests.cpp)
+target_include_directories(AltitudeControllerTests PRIVATE src)
+target_compile_features(AltitudeControllerTests PRIVATE cxx_std_20)
+add_test(NAME AltitudeControllerTests COMMAND AltitudeControllerTests)

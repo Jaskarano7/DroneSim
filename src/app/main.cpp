@@ -7,6 +7,7 @@
 #include "graphics/DroneModel.h"
 #include "graphics/PoseToMatrix.h"
 
+#include "drone/AltitudeController.h"
 #include "drone/AttitudeController.h"
 #include "drone/Mixer.h"
 #include "drone/MotorLag.h"
@@ -70,13 +71,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		const sim::QuadMotorParams motorParams;
 		const sim::RateControllerParams rateParams;
 		const sim::AttitudeControllerParams attitudeParams;
+		sim::AltitudeController altitude;
 		sim::RigidBodyState state = MakeInitialState();
 		sim::MotorLag motors(0.05);                      // lag time 0.05 s
 		motors.Reset(HoverSpeeds(params, motorParams));
 		sim::FixedStepper stepper;                       // dt = 0.002 s
 		const sim::IntegratorType integrator = sim::IntegratorType::RK4;
 
-		double thrustFraction = 1.0;                     // thrust as a fraction of weight
+		double heightDes = 1.0;                          // [m]
+		const double climbRate = 0.5;                    // [m/s] target speed while a key is held
 		const double tiltAngle = 0.35;                   // [rad] while a key is held
 		const double yawRate = 1.0;                      // [rad/s] while a key is held
 		bool saturated = false;
@@ -107,18 +110,18 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			const double frameTime = std::chrono::duration<double>(now - lastTime).count();
 			lastTime = now;
 
-			// ---- keyboard -> wanted thrust, angles and yaw rate ----
-			if (keyDown(VK_UP))   thrustFraction += 0.5 * frameTime;
-			if (keyDown(VK_DOWN)) thrustFraction -= 0.5 * frameTime;
-			if (keyDown('H'))     thrustFraction = 1.0;
-			if (thrustFraction < 0.0) thrustFraction = 0.0;
-			if (thrustFraction > 2.0) thrustFraction = 2.0;
+			// ---- keyboard -> wanted height, angles and yaw rate ----
+			if (keyDown(VK_UP))   heightDes += climbRate * frameTime;
+			if (keyDown(VK_DOWN)) heightDes -= climbRate * frameTime;
+			if (keyDown('H'))     heightDes = state.p_W.z;
+			if (heightDes < 0.2)  heightDes = 0.2;
 
 			if (keyDown('R'))
 			{
 				state = MakeInitialState();
 				motors.Reset(HoverSpeeds(params, motorParams));
-				thrustFraction = 1.0;
+				altitude.Reset();
+				heightDes = 1.0;
 			}
 
 			sim::AttitudeSetpoint setpoint;   // zero when no key is held: level, not turning
@@ -130,14 +133,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			if (keyDown('E')) setpoint.yawRate += yawRate;     // counter-clockwise
 			if (keyDown('Q')) setpoint.yawRate -= yawRate;
 
-			// ---- fixed timesteps: angle -> rate -> mixer -> motors -> physics ----
+			// ---- fixed timesteps: controllers -> mixer -> motors -> physics ----
 			stepper.Advance(frameTime, [&](double dt)
 				{
 					const sim::Vec3 omegaDes_B =
 						sim::ComputeRateSetpoint(setpoint, state.q_WB, attitudeParams);
 
 					sim::MixerCommand command;
-					command.thrust = thrustFraction * params.mass * 9.81;
+					command.thrust = altitude.Update(heightDes, state.p_W.z, state.v_W.z,
+						state.q_WB, params.mass, dt);
 					command.torque_B = sim::ComputeRateTorque(omegaDes_B, state.omega_B, rateParams);
 
 					const sim::MixerResult mixed = sim::Mix(command, motorParams);
@@ -154,10 +158,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 				const sim::EulerZYX angle = sim::ToEulerZYX(state.q_WB);
 				char title[256];
 				std::snprintf(title, sizeof(title),
-					"DroneSim | z %.2f m | speed %.2f m/s | roll %.2f (want %.2f) | pitch %.2f (want %.2f) rad%s",
-					state.p_W.z, sim::Length(state.v_W),
-					angle.roll, setpoint.roll,
-					angle.pitch, setpoint.pitch,
+					"DroneSim | z %.2f (want %.2f) m | vz %.2f m/s | F_i %.2f N | roll %.2f pitch %.2f rad%s",
+					state.p_W.z, heightDes, state.v_W.z, altitude.Integral(),
+					angle.roll, angle.pitch,
 					saturated ? " | SATURATED" : "");
 				SetWindowTextA(window.GetHandle(), title);
 			}
