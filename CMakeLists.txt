@@ -66,3 +66,8 @@ add_executable(RateControllerTests tests/rate_controller_tests.cpp)
 target_include_directories(RateControllerTests PRIVATE src)
 target_compile_features(RateControllerTests PRIVATE cxx_std_20)
 add_test(NAME RateControllerTests COMMAND RateControllerTests)
+
+add_executable(AttitudeControllerTests tests/attitude_controller_tests.cpp)
+target_include_directories(AttitudeControllerTests PRIVATE src)
+target_compile_features(AttitudeControllerTests PRIVATE cxx_std_20)
+add_test(NAME AttitudeControllerTests COMMAND AttitudeControllerTests)
