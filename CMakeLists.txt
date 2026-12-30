@@ -81,3 +81,28 @@ add_executable(SensorTests tests/sensor_tests.cpp)
 target_include_directories(SensorTests PRIVATE src)
 target_compile_features(SensorTests PRIVATE cxx_std_20)
 add_test(NAME SensorTests COMMAND SensorTests)
+
+add_executable(GroundTests tests/ground_tests.cpp)
+target_include_directories(GroundTests PRIVATE src)
+target_compile_features(GroundTests PRIVATE cxx_std_20)
+add_test(NAME GroundTests COMMAND GroundTests)
+
+add_executable(CalibrationTests tests/calibration_tests.cpp)
+target_include_directories(CalibrationTests PRIVATE src)
+target_compile_features(CalibrationTests PRIVATE cxx_std_20)
+add_test(NAME CalibrationTests COMMAND CalibrationTests)
+
+add_executable(PositionControllerTests tests/position_controller_tests.cpp)
+target_include_directories(PositionControllerTests PRIVATE src)
+target_compile_features(PositionControllerTests PRIVATE cxx_std_20)
+add_test(NAME PositionControllerTests COMMAND PositionControllerTests)
+
+add_executable(WaypointTests tests/waypoint_tests.cpp)
+target_include_directories(WaypointTests PRIVATE src)
+target_compile_features(WaypointTests PRIVATE cxx_std_20)
+add_test(NAME WaypointTests COMMAND WaypointTests)
+
+add_executable(ObstacleTests tests/obstacle_tests.cpp)
+target_include_directories(ObstacleTests PRIVATE src)
+target_compile_features(ObstacleTests PRIVATE cxx_std_20)
+add_test(NAME ObstacleTests COMMAND ObstacleTests)

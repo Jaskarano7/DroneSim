@@ -11,10 +11,14 @@
 #include "drone/AttitudeController.h"
 #include "drone/Mixer.h"
 #include "drone/MotorLag.h"
+#include "drone/PositionController.h"
 #include "drone/QuadMotors.h"
 #include "drone/RateController.h"
+#include "drone/WaypointMission.h"
 #include "math/Pose.h"
+#include "physics/Ground.h"
 #include "physics/Integrator.h"
+#include "physics/Obstacles.h"
 #include "physics/RigidBody.h"
 #include "sensors/Estimator.h"
 #include "sim/FixedStepper.h"
@@ -25,6 +29,7 @@
 #include <cmath>
 #include <cstdio>
 #include <exception>
+#include <vector>
 
 namespace
 {
@@ -38,18 +43,12 @@ namespace
 		return p;
 	}
 
-	sim::RigidBodyState MakeInitialState()
+	// Level, at rest, standing on the ground at the origin.
+	sim::RigidBodyState MakeInitialState(double restHeight)
 	{
 		sim::RigidBodyState s;
-		s.p_W = sim::Vec3{ 0.0, 0.0, 1.0 };   // 1 m above the origin, level, at rest
+		s.p_W = sim::Vec3{ 0.0, 0.0, restHeight };
 		return s;
-	}
-
-	// All four motors already spinning at the hover speed [rad/s]
-	sim::MotorSpeeds HoverSpeeds(const sim::RigidBodyParams& body, const sim::QuadMotorParams& motor)
-	{
-		const double w = std::sqrt(body.mass * 9.81 / 4.0 / motor.k_T);
-		return { w, w, w, w };
 	}
 
 	// What the sensors are allowed to look at.
@@ -90,6 +89,64 @@ namespace
 		s.omega_B = sim::Vec3{ e.omega_B.x, e.omega_B.y, e.omega_B.z };
 		return s;
 	}
+
+	// Drone standing still on the ground: set the estimator and measure the biases.
+	void Calibrate(sensors::Estimator& estimator, sensors::SensorSuite& suite,
+		const sim::RigidBodyState& state)
+	{
+		const sensors::Truth still = MakeTruth(state, sim::Vec3{ 0.0, 0.0, 0.0 });
+		estimator.Reset({ state.p_W.x, state.p_W.y, state.p_W.z });
+		estimator.CalibrateGyro(suite, still);
+		estimator.CalibrateAccel(suite, still);
+		estimator.CalibrateBaro(suite, still, state.p_W.z);
+	}
+
+	DirectX::XMFLOAT3 ToFloat3(const sim::Vec3& v)
+	{
+		return { static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z) };
+	}
+
+	// A small 3D cross that marks a point.
+	void DrawCross(DebugDraw& debug, const sim::Vec3& p, float size, const DirectX::XMFLOAT4& color)
+	{
+		const DirectX::XMFLOAT3 c = ToFloat3(p);
+		debug.Line({ c.x - size, c.y, c.z }, { c.x + size, c.y, c.z }, color);
+		debug.Line({ c.x, c.y - size, c.z }, { c.x, c.y + size, c.z }, color);
+		debug.Line({ c.x, c.y, c.z - size }, { c.x, c.y, c.z + size }, color);
+	}
+
+	// The 12 edges of a box.
+	void DrawBox(DebugDraw& debug, const sim::Box& box, const DirectX::XMFLOAT4& color)
+	{
+		auto corner = [&](int i)
+			{
+				return ToFloat3({ (i & 1) ? box.hi.x : box.lo.x,
+								  (i & 2) ? box.hi.y : box.lo.y,
+								  (i & 4) ? box.hi.z : box.lo.z });
+			};
+		for (int i = 0; i < 8; ++i)
+			for (int bit = 1; bit <= 4; bit *= 2)
+				if ((i & bit) == 0) debug.Line(corner(i), corner(i | bit), color);
+	}
+
+	void DrawMission(DebugDraw& debug, const sim::WaypointMission& mission)
+	{
+		const DirectX::XMFLOAT4 grey{ 0.6f, 0.6f, 0.6f, 1.0f };
+		const DirectX::XMFLOAT4 yellow{ 1.0f, 0.9f, 0.2f, 1.0f };
+		const auto& points = mission.Points();
+
+		for (std::size_t i = 0; i < points.size(); ++i)
+		{
+			const bool current = mission.Active() && i == mission.Index();
+			DrawCross(debug, points[i], 0.2f, current ? yellow : grey);
+
+			// Line down to the ground, so the height is easy to see.
+			debug.Line(ToFloat3(points[i]), ToFloat3({ points[i].x, points[i].y, 0.0 }), grey);
+
+			if (i + 1 < points.size())
+				debug.Line(ToFloat3(points[i]), ToFloat3(points[i + 1]), grey);
+		}
+	}
 }
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
@@ -111,26 +168,49 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		const sim::QuadMotorParams motorParams;
 		const sim::RateControllerParams rateParams;
 		const sim::AttitudeControllerParams attitudeParams;
+		const sim::PositionControllerParams positionParams;
+		const sim::GroundParams ground;
+		const double restHeight = sim::RestHeight(ground, params.mass);
+		const sim::MotorSpeeds motorsOff{ 0.0, 0.0, 0.0, 0.0 };
 		sim::AltitudeController altitude;
-		sim::RigidBodyState state = MakeInitialState();
+		sim::RigidBodyState state = MakeInitialState(restHeight);
 		sim::MotorLag motors(0.05);                      // lag time 0.05 s
-		motors.Reset(HoverSpeeds(params, motorParams));
+		motors.Reset(motorsOff);
 		sim::FixedStepper stepper;                       // dt = 0.002 s
 		const sim::IntegratorType integrator = sim::IntegratorType::RK4;
+
+		// A 3 m square at different heights [m].
+		sim::WaypointMission mission({
+			{ 3.0, 0.0, 1.5 },
+			{ 3.0, 3.0, 2.0 },
+			{ 0.0, 3.0, 1.5 },
+			{ 0.0, 0.0, 1.0 } });
+
+		// Obstacles: { lowest corner, highest corner } [m].
+		const std::vector<sim::Box> boxes{
+			{ sim::Vec3{ 2.6, 1.2, 0.0 }, sim::Vec3{ 3.4, 1.8, 1.0 } },     // low block on leg 2
+			{ sim::Vec3{ 1.25, 1.25, 0.0 }, sim::Vec3{ 1.75, 1.75, 2.5 } }, // pillar
+			{ sim::Vec3{ 1.0, 4.2, 0.0 }, sim::Vec3{ 2.0, 4.6, 2.0 } } };   // wall
 
 		// ---- sensors and estimation ----
 		sensors::SensorSuite sensorSuite(1);
 		sensors::Estimator estimator;
-		estimator.Reset({ state.p_W.x, state.p_W.y, state.p_W.z });
-		estimator.CalibrateGyro(sensorSuite, MakeTruth(state, sim::Vec3{ 0.0, 0.0, 0.0 }));
+		Calibrate(estimator, sensorSuite, state);
 		sim::RigidBodyState estimated = state;
 		sim::Vec3 lastAccel_W{ 0.0, 0.0, 0.0 };          // [m/s^2]
 		bool flyOnEstimate = false;
-		bool dragOn = false;
+		bool dragOn = true;                              // real air has drag
 		const double dragCoeff = 1.2;                    // [N per m/s], made up
 
+		bool armed = false;                              // motors off until Up is pressed
+		bool touching = true;                            // simulated switch on the legs
+		bool hitObstacle = false;                        // stays on until R
+		bool positionHold = false;
+		sim::Vec3 target_W = state.p_W;                  // only x, y are used
 		double heightDes = 1.0;                          // [m]
+		const double takeoffHeight = 1.0;                // [m]
 		const double climbRate = 0.5;                    // [m/s] target speed while a key is held
+		const double targetSpeed = 1.0;                  // [m/s] target point speed
 		const double tiltAngle = 0.35;                   // [rad] while a key is held
 		const double yawRate = 1.0;                      // [rad/s] while a key is held
 		bool saturated = false;
@@ -142,6 +222,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			};
 		bool wasF = false;
 		bool wasG = false;
+		bool wasP = false;
+		bool wasM = false;
 
 		using Clock = std::chrono::steady_clock;
 		Clock::time_point lastTime = Clock::now();
@@ -166,38 +248,100 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			// ---- switches: act once per key press ----
 			const bool isF = keyDown('F');
 			const bool isG = keyDown('G');
-			if (isF && !wasF) flyOnEstimate = !flyOnEstimate;
+			const bool isP = keyDown('P');
+			const bool isM = keyDown('M');
+			if (isF && !wasF)
+			{
+				flyOnEstimate = !flyOnEstimate;
+				target_W = flyOnEstimate ? estimated.p_W : state.p_W;
+			}
 			if (isG && !wasG) dragOn = !dragOn;
+			if (isP && !wasP)
+			{
+				positionHold = !positionHold;
+				mission.Stop();
+				target_W = flyOnEstimate ? estimated.p_W : state.p_W;
+			}
+			if (isM && !wasM)
+			{
+				if (mission.Active())
+				{
+					mission.Stop();                       // hold where we are now
+					target_W = flyOnEstimate ? estimated.p_W : state.p_W;
+				}
+				else if (armed && !touching)
+				{
+					mission.Start();
+					positionHold = true;
+				}
+			}
 			wasF = isF;
 			wasG = isG;
+			wasP = isP;
+			wasM = isM;
+
+			// ---- arm / disarm ----
+			if (!armed && keyDown(VK_UP))
+			{
+				armed = true;
+				altitude.Reset();
+				heightDes = takeoffHeight;
+			}
+			if (armed && touching && keyDown(VK_DOWN)) armed = false;
+			if (!armed) mission.Stop();
 
 			// ---- keyboard -> wanted height, angles and yaw rate ----
 			if (keyDown(VK_UP))   heightDes += climbRate * frameTime;
 			if (keyDown(VK_DOWN)) heightDes -= climbRate * frameTime;
 			if (keyDown('H'))     heightDes = flyOnEstimate ? estimated.p_W.z : state.p_W.z;
-			if (heightDes < 0.2)  heightDes = 0.2;
+			if (heightDes < 0.0)  heightDes = 0.0;
 
 			if (keyDown('R'))
 			{
-				state = MakeInitialState();
-				motors.Reset(HoverSpeeds(params, motorParams));
+				state = MakeInitialState(restHeight);
+				motors.Reset(motorsOff);
 				altitude.Reset();
-				heightDes = 1.0;
+				armed = false;
+				touching = true;
+				hitObstacle = false;
+				positionHold = false;
+				mission.Stop();
+				target_W = state.p_W;
+				heightDes = takeoffHeight;
 				sensorSuite = sensors::SensorSuite(1);
-				estimator.Reset({ state.p_W.x, state.p_W.y, state.p_W.z });
-				estimator.CalibrateGyro(sensorSuite, MakeTruth(state, sim::Vec3{ 0.0, 0.0, 0.0 }));
+				Calibrate(estimator, sensorSuite, state);
 				estimated = state;
 				lastAccel_W = sim::Vec3{ 0.0, 0.0, 0.0 };
 			}
 
 			sim::AttitudeSetpoint setpoint;   // zero when no key is held: level, not turning
 
-			if (keyDown('D')) setpoint.roll += tiltAngle;      // right side down
-			if (keyDown('A')) setpoint.roll -= tiltAngle;
-			if (keyDown('W')) setpoint.pitch += tiltAngle;     // nose down
-			if (keyDown('S')) setpoint.pitch -= tiltAngle;
 			if (keyDown('E')) setpoint.yawRate += yawRate;     // counter-clockwise
 			if (keyDown('Q')) setpoint.yawRate -= yawRate;
+
+			if (!positionHold)
+			{
+				if (keyDown('D')) setpoint.roll += tiltAngle;      // right side down
+				if (keyDown('A')) setpoint.roll -= tiltAngle;
+				if (keyDown('W')) setpoint.pitch += tiltAngle;     // nose down
+				if (keyDown('S')) setpoint.pitch -= tiltAngle;
+			}
+			else if (!armed || touching)
+			{
+				target_W = flyOnEstimate ? estimated.p_W : state.p_W;
+			}
+			else if (!mission.Active())
+			{
+				// Move the target relative to the drone's heading.
+				const double yaw = sim::ToEulerZYX(flyOnEstimate ? estimated.q_WB : state.q_WB).yaw;
+				double forward = 0.0, left = 0.0;
+				if (keyDown('W')) forward += targetSpeed * frameTime;
+				if (keyDown('S')) forward -= targetSpeed * frameTime;
+				if (keyDown('A')) left += targetSpeed * frameTime;
+				if (keyDown('D')) left -= targetSpeed * frameTime;
+				target_W.x += std::cos(yaw) * forward - std::sin(yaw) * left;
+				target_W.y += std::sin(yaw) * forward + std::cos(yaw) * left;
+			}
 
 			// ---- fixed timesteps: sensors -> estimator -> controllers -> mixer -> motors -> physics ----
 			stepper.Advance(frameTime, [&](double dt)
@@ -208,18 +352,46 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 					// The controllers see only this.
 					const sim::RigidBodyState& seen = flyOnEstimate ? estimated : state;
 
-					const sim::Vec3 omegaDes_B =
-						sim::ComputeRateSetpoint(setpoint, seen.q_WB, attitudeParams);
+					sim::MotorSpeeds commanded = motorsOff;
+					saturated = false;
 
-					sim::MixerCommand command;
-					command.thrust = altitude.Update(heightDes, seen.p_W.z, seen.v_W.z,
-						seen.q_WB, params.mass, dt);
-					command.torque_B = sim::ComputeRateTorque(omegaDes_B, seen.omega_B, rateParams);
+					if (armed)
+					{
+						// The mission chooses the target point and height.
+						if (mission.Active() && !touching)
+						{
+							mission.Update(seen.p_W, dt);
+							target_W = mission.Target();
+							heightDes = mission.Target().z;
+						}
 
-					const sim::MixerResult mixed = sim::Mix(command, motorParams);
-					saturated = mixed.saturated;
+						sim::AttitudeSetpoint wanted = setpoint;
+						if (positionHold && !touching)
+						{
+							const sim::TiltSetpoint tilt = sim::ComputeTiltSetpoint(target_W,
+								seen.p_W, seen.v_W, sim::ToEulerZYX(seen.q_WB).yaw, positionParams);
+							wanted.roll = tilt.roll;
+							wanted.pitch = tilt.pitch;
+						}
 
-					const sim::MotorSpeeds& actual = motors.Update(mixed.speeds, dt, motorParams);
+						const sim::Vec3 omegaDes_B =
+							sim::ComputeRateSetpoint(wanted, seen.q_WB, attitudeParams);
+
+						sim::MixerCommand command;
+						command.thrust = altitude.Update(heightDes, seen.p_W.z, seen.v_W.z,
+							seen.q_WB, params.mass, dt);
+						command.torque_B = sim::ComputeRateTorque(omegaDes_B, seen.omega_B, rateParams);
+
+						const sim::MixerResult mixed = sim::Mix(command, motorParams);
+						saturated = mixed.saturated;
+						commanded = mixed.speeds;
+					}
+					else
+					{
+						altitude.Reset();   // no integral build-up while disarmed
+					}
+
+					const sim::MotorSpeeds& actual = motors.Update(commanded, dt, motorParams);
 					sim::BodyInput input = sim::ComputeMotorInput(actual, motorParams);
 
 					// Air drag: F_W = -c * v_W, turned into the body frame.
@@ -232,6 +404,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 						input.force_B = input.force_B + sim::Vec3{ drag_B.x, drag_B.y, drag_B.z };
 					}
 
+					// Ground and boxes: use the TRUE state, because this is physics, not control.
+					const sim::GroundContact contact = sim::ComputeGroundContact(state, ground);
+					const sim::ObstacleContact bump = sim::ComputeObstacleContact(state, boxes, ground);
+					input.force_B = input.force_B + contact.input.force_B + bump.input.force_B;
+					input.torque_B = input.torque_B + contact.input.torque_B + bump.input.torque_B;
+					touching = contact.touching || bump.onTop;   // can also land on a box
+					if (bump.hit) hitObstacle = true;
+
 					const sim::Vec3 vBefore_W = state.v_W;
 					state = sim::Step(state, params, input, dt, integrator);
 					lastAccel_W = (state.v_W - vBefore_W) * (1.0 / dt);
@@ -240,13 +420,20 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			// ---- telemetry in the window title (every 10th frame) ----
 			if (++frameCounter % 10 == 0)
 			{
-				const sim::EulerZYX t = sim::ToEulerZYX(state.q_WB);
-				const sim::EulerZYX e = sim::ToEulerZYX(estimated.q_WB);
+				char wp[32] = "off";
+				if (mission.Finished() && mission.Active())
+					std::snprintf(wp, sizeof(wp), "done");
+				else if (mission.Active())
+					std::snprintf(wp, sizeof(wp), "%zu/%zu", mission.Index() + 1, mission.Points().size());
+
 				char title[256];
 				std::snprintf(title, sizeof(title),
-					"FLY:%s drag:%s | roll T %.2f E %.2f | pitch T %.2f E %.2f | yaw T %.2f E %.2f | z T %.2f E %.2f want %.2f%s",
+					"%s%s%s FLY:%s drag:%s HOLD:%s WP:%s | x T %.2f E %.2f want %.2f | y T %.2f E %.2f want %.2f | z T %.2f E %.2f want %.2f%s",
+					armed ? "ARMED" : "DISARMED", touching ? " GND" : "", hitObstacle ? " HIT" : "",
 					flyOnEstimate ? "EST" : "TRUE", dragOn ? "ON" : "OFF",
-					t.roll, e.roll, t.pitch, e.pitch, t.yaw, e.yaw,
+					positionHold ? "ON" : "OFF", wp,
+					state.p_W.x, estimated.p_W.x, target_W.x,
+					state.p_W.y, estimated.p_W.y, target_W.y,
 					state.p_W.z, estimated.p_W.z, heightDes,
 					saturated ? " | SAT" : "");
 				SetWindowTextA(window.GetHandle(), title);
@@ -259,6 +446,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 			debug.Grid(20, 1.0f);   // 40 m x 40 m grid, 1 m cells
 			debug.Axes(1.0f);       // 1 m axes at the origin
+			for (const sim::Box& box : boxes)
+				DrawBox(debug, box, { 1.0f, 0.5f, 0.2f, 1.0f });
+			DrawMission(debug, mission);
+			if (positionHold)
+				DrawCross(debug, { target_W.x, target_W.y, heightDes }, 0.1f, { 0.2f, 1.0f, 1.0f, 1.0f });
 
 			DirectX::XMMATRIX view = camera.View();
 			DirectX::XMMATRIX proj = camera.Proj(aspect);
