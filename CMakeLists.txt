@@ -76,3 +76,8 @@ add_executable(AltitudeControllerTests tests/altitude_controller_tests.cpp)
 target_include_directories(AltitudeControllerTests PRIVATE src)
 target_compile_features(AltitudeControllerTests PRIVATE cxx_std_20)
 add_test(NAME AltitudeControllerTests COMMAND AltitudeControllerTests)
+
+add_executable(SensorTests tests/sensor_tests.cpp)
+target_include_directories(SensorTests PRIVATE src)
+target_compile_features(SensorTests PRIVATE cxx_std_20)
+add_test(NAME SensorTests COMMAND SensorTests)
