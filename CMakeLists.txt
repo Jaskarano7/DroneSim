@@ -37,6 +37,8 @@ add_executable(DroneSim WIN32
     src/graphics/Mesh.cpp
     src/graphics/MeshRenderer.cpp
     src/graphics/DroneModel.cpp
+    src/app/SceneDraw.cpp
+    src/sim/Simulation.cpp
 )
 
 target_include_directories(DroneSim PRIVATE src)
@@ -84,3 +86,5 @@ add_unit_test(ObstacleTests tests/obstacle_tests.cpp)
 add_unit_test(LoggerTests tests/logger_tests.cpp)
 add_unit_test(ValidationTests tests/validation_tests.cpp)
 add_unit_test(StateConversionTests tests/state_conversion_tests.cpp)
+add_unit_test(SimulationTests tests/simulation_tests.cpp)
+target_sources(SimulationTests PRIVATE src/sim/Simulation.cpp)

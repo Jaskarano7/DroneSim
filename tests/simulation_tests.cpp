@@ -1,0 +1,44 @@
+#include "app/KeyEdge.h"
+#include "sim/Simulation.h"
+
+#include <cmath>
+#include <cstdio>
+
+static int failures = 0;
+#define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++failures; } } while (0)
+
+int main()
+{
+    KeyEdge key;
+    CHECK(key.Pressed(true));
+    CHECK(!key.Pressed(true));    // held: no repeat
+    CHECK(!key.Pressed(false));
+    CHECK(key.Pressed(true));
+
+    Simulation s(".");
+    CHECK(!s.Armed() && s.Touching() && s.DragOn());
+
+    s.Do(Action::ToggleDrag);
+    CHECK(!s.DragOn());
+    s.Do(Action::ToggleDrag);
+
+    s.Do(Action::ToggleMission);  // not allowed on the ground
+    CHECK(!s.Mission().Active());
+
+    PilotInput up;
+    up.up = true;
+    s.Update(up, 0.01);
+    CHECK(s.Armed());
+    for (int i = 0; i < 500; ++i) s.Update(PilotInput{}, 0.01);
+    CHECK(!s.Touching() && s.State().p_W.z > 0.5);
+
+    s.Do(Action::TogglePositionHold);
+    const double x = s.Target().x;
+    s.Do(Action::StepTarget);
+    CHECK(std::abs(s.Target().x - x - 1.0) < 1e-9);
+
+    s.Do(Action::Reset);
+    CHECK(!s.Armed() && !s.PositionHold() && s.Touching());
+
+    return failures == 0 ? 0 : 1;
+}
