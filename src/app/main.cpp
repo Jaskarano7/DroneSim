@@ -21,6 +21,7 @@
 #include "physics/Obstacles.h"
 #include "physics/RigidBody.h"
 #include "sensors/Estimator.h"
+#include "sensors/StateConversion.h"
 #include "sim/FixedStepper.h"
 #include "sim/FlightLogger.h"
 
@@ -66,31 +67,6 @@ namespace
 		t.a_W = { a_W.x, a_W.y, a_W.z };
 		t.p_W = { s.p_W.x, s.p_W.y, s.p_W.z };
 		return t;
-	}
-
-	// ZYX Euler angles [rad] -> q_WB
-	sim::Quat QuatFromEuler(double roll, double pitch, double yaw)
-	{
-		const double cr = std::cos(roll / 2), sr = std::sin(roll / 2);
-		const double cp = std::cos(pitch / 2), sp = std::sin(pitch / 2);
-		const double cy = std::cos(yaw / 2), sy = std::sin(yaw / 2);
-
-		sim::Quat q;
-		q.w = cr * cp * cy + sr * sp * sy;
-		q.x = sr * cp * cy - cr * sp * sy;
-		q.y = cr * sp * cy + sr * cp * sy;
-		q.z = cr * cp * sy - sr * sp * cy;
-		return q;
-	}
-
-	sim::RigidBodyState ToState(const sensors::Estimate& e)
-	{
-		sim::RigidBodyState s;
-		s.p_W = sim::Vec3{ e.p_W.x, e.p_W.y, e.p_W.z };
-		s.v_W = sim::Vec3{ e.v_W.x, e.v_W.y, e.v_W.z };
-		s.q_WB = QuatFromEuler(e.roll, e.pitch, e.yaw);
-		s.omega_B = sim::Vec3{ e.omega_B.x, e.omega_B.y, e.omega_B.z };
-		return s;
 	}
 
 	sim::LogState ToLogState(const sim::RigidBodyState& s)
@@ -235,6 +211,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		bool wasP = false;
 		bool wasM = false;
 		bool wasL = false;
+		bool wasJ = false;
 
 		using Clock = std::chrono::steady_clock;
 		Clock::time_point lastTime = Clock::now();
@@ -290,13 +267,19 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			if (isL && !wasL)
 			{
 				if (logger.Active()) logger.Stop();
-				else logger.Start("flight_" + std::to_string(std::time(nullptr)) + ".csv");
+				else logger.Start(sim::MakeLogPath(DRONESIM_LOG_DIR, std::time(nullptr)));
 			}
 			wasF = isF;
 			wasG = isG;
 			wasP = isP;
 			wasM = isM;
 			wasL = isL;
+
+			// J: jump the target 1 m along world +X (step test).
+			const bool isJ = keyDown('J');
+			if (isJ && !wasJ && armed && !touching && positionHold && !mission.Active())
+				target_W.x += 1.0;
+			wasJ = isJ;
 
 			// ---- arm / disarm ----
 			if (!armed && keyDown(VK_UP))

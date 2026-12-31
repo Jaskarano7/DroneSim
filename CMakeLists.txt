@@ -19,7 +19,9 @@ add_executable(DroneSim WIN32
 
 target_include_directories(DroneSim PRIVATE src)
 
-target_compile_definitions(DroneSim PRIVATE UNICODE _UNICODE)
+# All flight logs go to DroneSim/FlightLogs.
+target_compile_definitions(DroneSim PRIVATE UNICODE _UNICODE
+    DRONESIM_LOG_DIR="${CMAKE_SOURCE_DIR}/FlightLogs")
 
 target_link_libraries(DroneSim PRIVATE d3d11 dxgi d3dcompiler)
 
@@ -34,80 +36,29 @@ add_dependencies(DroneSim CopyShaders)
 
 # ---- Unit tests (no DirectX, no graphics) ----
 enable_testing()
-add_executable(MathTests tests/math_tests.cpp)
-target_include_directories(MathTests PRIVATE src)
-target_compile_features(MathTests PRIVATE cxx_std_20)
-add_test(NAME MathTests COMMAND MathTests)
 
-add_executable(PhysicsTests tests/physics_tests.cpp)
-target_include_directories(PhysicsTests PRIVATE src)
-add_test(NAME PhysicsTests COMMAND PhysicsTests)
+function(add_unit_test name source)
+    add_executable(${name} ${source})
+    target_include_directories(${name} PRIVATE src)
+    target_compile_features(${name} PRIVATE cxx_std_20)
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
 
-add_executable(DynamicsTests tests/dynamics_tests.cpp)
-target_include_directories(DynamicsTests PRIVATE src)
-add_test(NAME DynamicsTests COMMAND DynamicsTests)
-
-add_executable(MotorTests tests/motor_tests.cpp)
-target_include_directories(MotorTests PRIVATE src)
-target_compile_features(MotorTests PRIVATE cxx_std_20)
-add_test(NAME MotorTests COMMAND MotorTests)
-
-add_executable(MixerTests tests/mixer_tests.cpp)
-target_include_directories(MixerTests PRIVATE src)
-target_compile_features(MixerTests PRIVATE cxx_std_20)
-add_test(NAME MixerTests COMMAND MixerTests)
-
-add_executable(MotorLagTests tests/motor_lag_tests.cpp)
-target_include_directories(MotorLagTests PRIVATE src)
-target_compile_features(MotorLagTests PRIVATE cxx_std_20)
-add_test(NAME MotorLagTests COMMAND MotorLagTests)
-
-add_executable(RateControllerTests tests/rate_controller_tests.cpp)
-target_include_directories(RateControllerTests PRIVATE src)
-target_compile_features(RateControllerTests PRIVATE cxx_std_20)
-add_test(NAME RateControllerTests COMMAND RateControllerTests)
-
-add_executable(AttitudeControllerTests tests/attitude_controller_tests.cpp)
-target_include_directories(AttitudeControllerTests PRIVATE src)
-target_compile_features(AttitudeControllerTests PRIVATE cxx_std_20)
-add_test(NAME AttitudeControllerTests COMMAND AttitudeControllerTests)
-
-add_executable(AltitudeControllerTests tests/altitude_controller_tests.cpp)
-target_include_directories(AltitudeControllerTests PRIVATE src)
-target_compile_features(AltitudeControllerTests PRIVATE cxx_std_20)
-add_test(NAME AltitudeControllerTests COMMAND AltitudeControllerTests)
-
-add_executable(SensorTests tests/sensor_tests.cpp)
-target_include_directories(SensorTests PRIVATE src)
-target_compile_features(SensorTests PRIVATE cxx_std_20)
-add_test(NAME SensorTests COMMAND SensorTests)
-
-add_executable(GroundTests tests/ground_tests.cpp)
-target_include_directories(GroundTests PRIVATE src)
-target_compile_features(GroundTests PRIVATE cxx_std_20)
-add_test(NAME GroundTests COMMAND GroundTests)
-
-add_executable(CalibrationTests tests/calibration_tests.cpp)
-target_include_directories(CalibrationTests PRIVATE src)
-target_compile_features(CalibrationTests PRIVATE cxx_std_20)
-add_test(NAME CalibrationTests COMMAND CalibrationTests)
-
-add_executable(PositionControllerTests tests/position_controller_tests.cpp)
-target_include_directories(PositionControllerTests PRIVATE src)
-target_compile_features(PositionControllerTests PRIVATE cxx_std_20)
-add_test(NAME PositionControllerTests COMMAND PositionControllerTests)
-
-add_executable(WaypointTests tests/waypoint_tests.cpp)
-target_include_directories(WaypointTests PRIVATE src)
-target_compile_features(WaypointTests PRIVATE cxx_std_20)
-add_test(NAME WaypointTests COMMAND WaypointTests)
-
-add_executable(ObstacleTests tests/obstacle_tests.cpp)
-target_include_directories(ObstacleTests PRIVATE src)
-target_compile_features(ObstacleTests PRIVATE cxx_std_20)
-add_test(NAME ObstacleTests COMMAND ObstacleTests)
-
-add_executable(LoggerTests tests/logger_tests.cpp)
-target_include_directories(LoggerTests PRIVATE src)
-target_compile_features(LoggerTests PRIVATE cxx_std_20)
-add_test(NAME LoggerTests COMMAND LoggerTests)
+add_unit_test(MathTests tests/math_tests.cpp)
+add_unit_test(PhysicsTests tests/physics_tests.cpp)
+add_unit_test(DynamicsTests tests/dynamics_tests.cpp)
+add_unit_test(MotorTests tests/motor_tests.cpp)
+add_unit_test(MixerTests tests/mixer_tests.cpp)
+add_unit_test(MotorLagTests tests/motor_lag_tests.cpp)
+add_unit_test(RateControllerTests tests/rate_controller_tests.cpp)
+add_unit_test(AttitudeControllerTests tests/attitude_controller_tests.cpp)
+add_unit_test(AltitudeControllerTests tests/altitude_controller_tests.cpp)
+add_unit_test(SensorTests tests/sensor_tests.cpp)
+add_unit_test(GroundTests tests/ground_tests.cpp)
+add_unit_test(CalibrationTests tests/calibration_tests.cpp)
+add_unit_test(PositionControllerTests tests/position_controller_tests.cpp)
+add_unit_test(WaypointTests tests/waypoint_tests.cpp)
+add_unit_test(ObstacleTests tests/obstacle_tests.cpp)
+add_unit_test(LoggerTests tests/logger_tests.cpp)
+add_unit_test(ValidationTests tests/validation_tests.cpp)
+add_unit_test(StateConversionTests tests/state_conversion_tests.cpp)

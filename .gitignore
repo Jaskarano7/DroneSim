@@ -452,3 +452,5 @@ imgui.ini
 Thumbs.db
 .vscode/
 flight_*.csv
+
+FlightLogs/

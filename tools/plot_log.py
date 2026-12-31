@@ -6,13 +6,15 @@ import sys
 
 import matplotlib.pyplot as plt
 
-# Use the file given on the command line, or the newest flight_*.csv here.
+LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "FlightLogs")
+
+# Use the file given on the command line, or the newest one in FlightLogs.
 if len(sys.argv) > 1:
     path = sys.argv[1]
 else:
-    files = glob.glob("flight_*.csv")
+    files = glob.glob(os.path.join(LOG_DIR, "flight_*.csv"))
     if not files:
-        sys.exit("No flight_*.csv found. Press L in DroneSim to record one.")
+        sys.exit("No flight logs in FlightLogs. Press L in DroneSim to record one.")
     path = max(files, key=os.path.getmtime)
 
 with open(path, newline="") as f:
@@ -28,15 +30,23 @@ def wrap(a):
     return math.atan2(math.sin(a), math.cos(a))
 
 
+def rms(values):
+    return math.sqrt(sum(v * v for v in values) / len(values))
+
+
 print("File:", path)
 print("RMS estimation error (estimate - truth):")
 for name in ["x", "y", "z", "roll", "pitch", "yaw"]:
     errors = [e - tr for e, tr in zip(d["est_" + name], d["true_" + name])]
-    if name in ("roll", "pitch", "yaw"):
+    angle = name in ("roll", "pitch", "yaw")
+    if angle:
         errors = [wrap(e) for e in errors]
-    rms = math.sqrt(sum(e * e for e in errors) / len(errors))
-    unit = "rad" if name in ("roll", "pitch", "yaw") else "m"
-    print(f"  {name:5s} {rms:.4f} {unit}")
+    print(f"  {name:5s} {rms(errors):.4f} {'rad' if angle else 'm'}")
+
+print("RMS tracking error (truth - target), meaningful for a hover recording:")
+for name in ["x", "y", "z"]:
+    errors = [tr - tg for tr, tg in zip(d["true_" + name], d["tgt_" + name])]
+    print(f"  {name:5s} {rms(errors):.4f} m")
 
 fig, axes = plt.subplots(3, 2, figsize=(14, 9), sharex=True)
 for row, (pos, angle) in enumerate(zip(["x", "y", "z"], ["roll", "pitch", "yaw"])):

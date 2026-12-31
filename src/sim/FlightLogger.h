@@ -4,6 +4,7 @@
 
 #include <fstream>
 #include <string>
+#include "sim/LogPath.h"
 
 namespace sim
 {
