@@ -28,6 +28,7 @@ namespace sim {
 
         void Reset(const MotorSpeeds& speeds = {}) { m_speeds = speeds; }
 
+        void SetTimeConstant(double timeConstant) { m_timeConstant = timeConstant; }
         const MotorSpeeds& Speeds() const { return m_speeds; }
 
     private:

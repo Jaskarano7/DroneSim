@@ -4,23 +4,17 @@
 #include <ctime>
 #include <vector>
 
-#include "drone/AltitudeController.h"
-#include "drone/AttitudeController.h"
 #include "drone/Mixer.h"
 #include "drone/MotorLag.h"
-#include "drone/PositionController.h"
-#include "drone/QuadMotors.h"
-#include "drone/RateController.h"
 #include "drone/WaypointMission.h"
 #include "math/Pose.h"
-#include "physics/Ground.h"
 #include "physics/Integrator.h"
 #include "physics/Obstacles.h"
-#include "physics/RigidBody.h"
 #include "sensors/Estimator.h"
 #include "sensors/StateConversion.h"
 #include "sim/FixedStepper.h"
 #include "sim/FlightLogger.h"
+#include "sim/SimParams.h"
 
 // One-shot commands. Keys and buttons both use these.
 enum class Action
@@ -43,8 +37,12 @@ public:
     explicit Simulation(const char* logDir);
 
     void Do(Action action);
+    bool CanDo(Action action) const;   // false = the action would do nothing now
     void Update(const PilotInput& in, double frameTime);
-    bool CanDo(Action action) const;
+
+    // Edit the values, then call ApplyParams().
+    SimParams& Params() { return m_p; }
+    void ApplyParams();
 
     const sim::RigidBodyState& State() const { return m_state; }
     const sim::RigidBodyState& Estimated() const { return m_estimated; }
@@ -69,18 +67,12 @@ private:
     sim::Vec3 SeenPosition() const { return m_flyOnEstimate ? m_estimated.p_W : m_state.p_W; }
 
     const char* m_logDir;
-
-    sim::RigidBodyParams m_params;
-    sim::QuadMotorParams m_motorParams;
-    sim::RateControllerParams m_rateParams;
-    sim::AttitudeControllerParams m_attitudeParams;
-    sim::PositionControllerParams m_positionParams;
-    sim::GroundParams m_ground;
+    SimParams m_p;
 
     sim::AltitudeController m_altitude;
     sim::RigidBodyState m_state;
     sim::RigidBodyState m_estimated;
-    sim::MotorLag m_motors{ 0.05 };          // lag time [s]
+    sim::MotorLag m_motors;
     sim::FixedStepper m_stepper;             // dt = 0.002 s
     sim::FlightLogger m_logger;              // 50 Hz
     sim::WaypointMission m_mission;

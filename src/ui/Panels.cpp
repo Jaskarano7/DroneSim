@@ -1,5 +1,7 @@
 #include "ui/Panels.h"
 #include "ui/Widgets.h"
+#include <algorithm>
+#include <cstring>
 
 #include <cfloat>
 
@@ -10,6 +12,8 @@ namespace
     const ImVec4 kGrey(0.65f, 0.65f, 0.65f, 1.0f);
     const ImVec4 kYellow(1.00f, 0.85f, 0.20f, 1.0f);
     const ImVec4 kRed(1.00f, 0.35f, 0.35f, 1.0f);
+    float g_topHeight = 0.0f;      // toolbar height, set each frame
+    float g_bottomHeight = 0.0f;   // status bar height, set each frame
 
     // A full-width bar. edge = 0 puts it at the top, 1 at the bottom.
     void BeginBar(const char* name, float edge)
@@ -64,6 +68,7 @@ void DrawToolbar(Simulation& s, bool& followDrone)
     Command(s, "Reset [R]", Action::Reset);                                    NextButton();
     if (ToggleButton("Follow [C]", followDrone, kButton)) followDrone = !followDrone;
 
+    g_topHeight = ImGui::GetWindowHeight();
     ImGui::End();
 }
 
@@ -93,5 +98,72 @@ void DrawStatusBar(Simulation& s)
     Item(s.Logging() ? kRed : kGrey, s.Logging() ? "REC" : "Log off");
     ImGui::TextColored(kYellow, "%s", s.Saturated() ? "Motors SATURATED" : "");
 
+    g_bottomHeight = ImGui::GetWindowHeight();
+    ImGui::End();
+}
+
+void DrawParameters(Simulation& s, bool& open)
+{
+    const ImGuiViewport* v = ImGui::GetMainViewport();
+    const ImVec2 topRight(v->Pos.x + v->Size.x, v->Pos.y + g_topHeight);
+    const ImGuiWindowFlags fixed = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove
+        | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse
+        | ImGuiWindowFlags_NoSavedSettings;
+
+    ImGui::SetNextWindowPos(topRight, ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+
+    if (!open)   // collapsed: only a small tab
+    {
+        ImGui::Begin("##parametersTab", nullptr, fixed | ImGuiWindowFlags_AlwaysAutoResize);
+        if (ImGui::Button("<< Parameters [Tab]")) open = true;
+        ImGui::End();
+        return;
+    }
+
+    ImGui::SetNextWindowSize(ImVec2(360.0f, v->Size.y - g_topHeight - g_bottomHeight),
+        ImGuiCond_Always);
+    ImGui::Begin("##parameters", nullptr, fixed);
+
+    if (ImGui::Button("Hide >> [Tab]")) open = false;
+    ImGui::SameLine();
+
+    SimParams& p = s.Params();
+    bool changed = false;
+
+    if (ImGui::Button("Reset to defaults"))
+    {
+        p = SimParams{};
+        changed = true;
+    }
+    ImGui::TextDisabled("Applies live. Ctrl+click a slider to type.");
+    ImGui::Separator();
+
+    const double weight = p.body.mass * 9.81;
+    const double motorMax = 4.0 * p.motor.k_T * p.motor.maxSpeed * p.motor.maxSpeed;
+    if (std::min(p.altitude.maxThrust, motorMax) < weight)
+        ImGui::TextColored(kYellow, "WARNING: not enough thrust to hover.");
+
+    const char* group = "";
+    bool groupOpen = false;
+    int id = 0;
+    ForEachParam(p, [&](const char* g, const char* label, double& value,
+        double lo, double hi, const char* format)
+        {
+            if (std::strcmp(group, g) != 0)
+            {
+                group = g;
+                groupOpen = ImGui::CollapsingHeader(g);
+            }
+            ImGui::PushID(id++);
+            if (groupOpen)
+            {
+                ImGui::SetNextItemWidth(150.0f);
+                changed |= ImGui::SliderScalar(label, ImGuiDataType_Double, &value,
+                    &lo, &hi, format, ImGuiSliderFlags_AlwaysClamp);
+            }
+            ImGui::PopID();
+        });
+
+    if (changed) s.ApplyParams();
     ImGui::End();
 }

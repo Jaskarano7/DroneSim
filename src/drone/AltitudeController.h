@@ -21,6 +21,8 @@ namespace sim {
         explicit AltitudeController(const AltitudeControllerParams& params = {})
             : params_(params) {}
 
+        void SetParams(const AltitudeControllerParams& params) { params_ = params; }
+
         // zDes, z [m], vz [m/s, + up], mass [kg], dt [s]. Returns total thrust [N].
         double Update(double zDes, double z, double vz, const Quat& q_WB,
             double mass, double dt)

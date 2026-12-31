@@ -76,6 +76,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		KeyEdge followKey;
 		bool followDrone = false;
 
+		KeyEdge panelKey;
+		bool parametersOpen = true;
+
 		using Clock = std::chrono::steady_clock;
 		Clock::time_point lastTime = Clock::now();
 		int frameCounter = 0;
@@ -101,6 +104,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 			DrawToolbar(simulation, followDrone);
 			DrawStatusBar(simulation);
+			
+			if (panelKey.Pressed(keyDown(VK_TAB))) parametersOpen = !parametersOpen;
+			DrawParameters(simulation, parametersOpen);
 
 			// ---- keys -> simulation ----
 			for (Binding& b : bindings)

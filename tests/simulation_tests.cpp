@@ -47,5 +47,16 @@ int main()
     s.Do(Action::Reset);
     CHECK(!s.Armed() && !s.PositionHold() && s.Touching());
 
+    // Defaults are inside their limits.
+    SimParams defaults, clamped;
+    ClampParams(clamped);
+    CHECK(clamped.body.mass == defaults.body.mass);
+    CHECK(clamped.motor.k_T == defaults.motor.k_T);
+
+    // Values outside the limits are pulled back.
+    s.Params().body.mass = 100.0;
+    s.ApplyParams();
+    CHECK(s.Params().body.mass == 3.0);
+
     return failures == 0 ? 0 : 1;
 }
