@@ -124,8 +124,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			lastTime = now;
 			simulation.Update(in, frameTime);
 
-			if (++frameCounter % 10 == 0) UpdateTitle(window.GetHandle(), simulation);
-
 			// ---- draw ----
 			if (followDrone) camera.Follow(ToFloat3(simulation.State().p_W));
 
