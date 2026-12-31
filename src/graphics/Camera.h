@@ -21,6 +21,9 @@ public:
         return DirectX::XMMatrixPerspectiveFovRH(m_fovY, aspect, m_near, m_far);
     }
 
+    // Look at this point. Orbit angle and zoom distance stay the same.
+    void Follow(const DirectX::XMFLOAT3& point) { m_target = point; }
+
     // Mouse deltas are in pixels.
     void Orbit(float dx, float dy)
     {

@@ -6,6 +6,8 @@
 #include "graphics/MeshRenderer.h"
 #include "graphics/DroneModel.h"
 #include "graphics/PoseToMatrix.h"
+#include "ui/ImGuiLayer.h"
+#include "ui/Widgets.h"
 
 #include "drone/AltitudeController.h"
 #include "drone/AttitudeController.h"
@@ -146,6 +148,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		MeshRenderer meshRenderer(renderer.GetDevice(), renderer.GetContext());
 		DroneModel droneModel(renderer.GetDevice());
 
+		ImGuiLayer ui(window.GetHandle(), renderer.GetDevice(), renderer.GetContext());
+		window.SetMessageHook(&ImGuiLayer::MessageHook);
+
 		const float clearColor[4] = { 0.08f, 0.10f, 0.14f, 1.0f };
 
 		// ---- simulation ----
@@ -204,14 +209,20 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		// Keys only count while our window has the keyboard focus.
 		auto keyDown = [&](int vk)
 			{
-				return GetForegroundWindow() == window.GetHandle() && (GetAsyncKeyState(vk) & 0x8000) != 0;
+				// No flying while typing in a UI box.
+				return GetForegroundWindow() == window.GetHandle()
+					&& !ImGui::GetIO().WantTextInput
+					&& (GetAsyncKeyState(vk) & 0x8000) != 0;
 			};
+
 		bool wasF = false;
 		bool wasG = false;
 		bool wasP = false;
 		bool wasM = false;
 		bool wasL = false;
 		bool wasJ = false;
+		bool wasC = false;
+		bool followDrone = false;
 
 		using Clock = std::chrono::steady_clock;
 		Clock::time_point lastTime = Clock::now();
@@ -222,11 +233,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			if (window.ConsumeResized())
 				renderer.Resize(window.GetWidth(), window.GetHeight());
 
+			ui.BeginFrame();
+
 			// Camera controls: left-drag orbit, right-drag pan, wheel zoom.
 			const Window::MouseState mouse = window.ConsumeMouse();
-			if (mouse.left)  camera.Orbit(mouse.dx, mouse.dy);
-			if (mouse.right) camera.Pan(mouse.dx, mouse.dy);
-			if (mouse.wheel != 0.0f) camera.Zoom(mouse.wheel);
+			if (!ImGui::GetIO().WantCaptureMouse)   // the UI gets the mouse first
+			{
+				if (mouse.left) camera.Orbit(mouse.dx, mouse.dy);
+				if (mouse.right && !followDrone) camera.Pan(mouse.dx, mouse.dy);
+				if (mouse.wheel != 0.0f) camera.Zoom(mouse.wheel);
+			}
 
 			// ---- real frame time [s] ----
 			const Clock::time_point now = Clock::now();
@@ -274,6 +290,17 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			wasP = isP;
 			wasM = isM;
 			wasL = isL;
+
+			const bool isC = keyDown('C');
+			if (isC && !wasC) followDrone = !followDrone;
+			wasC = isC;
+
+			ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_FirstUseEver);
+			ImGui::Begin("View", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
+			if (ToggleButton("Follow drone [C]", followDrone)) followDrone = !followDrone;
+			ImGui::TextDisabled(followDrone ? "Drag: orbit | Wheel: zoom"
+				: "Left: orbit | Right: pan | Wheel: zoom");
+			ImGui::End();
 
 			// J: jump the target 1 m along world +X (step test).
 			const bool isJ = keyDown('J');
@@ -487,6 +514,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 			debug.Flush(camera.View() * camera.Proj(aspect));
 
+			ui.EndFrame();
 			renderer.EndFrame();
 		}
 	}
