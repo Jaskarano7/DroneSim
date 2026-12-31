@@ -6,9 +6,31 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# ---- Dear ImGui (pinned release) ----
+include(FetchContent)
+FetchContent_Declare(imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG        v1.93.1
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(imgui)
+
+add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_dx11.cpp
+)
+target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_compile_definitions(imgui PRIVATE UNICODE _UNICODE)
+target_link_libraries(imgui PUBLIC d3d11 d3dcompiler)
+
 add_executable(DroneSim WIN32
     src/app/main.cpp
     src/app/Window.cpp
+    src/ui/ImGuiLayer.cpp
     src/graphics/Renderer.cpp
     src/graphics/DebugDraw.cpp
     src/graphics/Shader.cpp
@@ -23,7 +45,7 @@ target_include_directories(DroneSim PRIVATE src)
 target_compile_definitions(DroneSim PRIVATE UNICODE _UNICODE
     DRONESIM_LOG_DIR="${CMAKE_SOURCE_DIR}/FlightLogs")
 
-target_link_libraries(DroneSim PRIVATE d3d11 dxgi d3dcompiler)
+target_link_libraries(DroneSim PRIVATE imgui d3d11 dxgi d3dcompiler)
 
 # Copy shaders next to the executable on every build (so editing an .hlsl and pressing F5 picks it up).
 add_custom_target(CopyShaders ALL
