@@ -484,6 +484,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 				SetWindowTextA(window.GetHandle(), title);
 			}
 
+			if (followDrone) camera.Follow(ToFloat3(state.p_W));
+
 			const float aspect = static_cast<float>(window.GetWidth()) /
 				static_cast<float>(window.GetHeight());
 
