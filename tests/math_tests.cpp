@@ -286,10 +286,27 @@ static void TestEuler()
     // Zero angles give the identity
     CHECK(Near(sim::FromEulerZYX(EulerZYX{ 0, 0, 0 }), sim::Identity()));
 
-    // Yaw only equals RotZ
+    // One angle at a time equals the basic rotation
+    CHECK(Near(sim::FromEulerZYX(EulerZYX{ 0.4, 0, 0 }), sim::RotX(0.4)));
+    CHECK(Near(sim::FromEulerZYX(EulerZYX{ 0, 0.4, 0 }), sim::RotY(0.4)));
     CHECK(Near(sim::FromEulerZYX(EulerZYX{ 0, 0, kPi / 2 }), sim::RotZ(kPi / 2)));
 
-    // TODO: your tests (list below)
+    // All three: roll is applied first, then pitch, then yaw
+    CHECK(Near(sim::FromEulerZYX(EulerZYX{ 0.3, -0.5, 1.2 }),
+        sim::RotZ(1.2) * sim::RotY(-0.5) * sim::RotX(0.3)));
+
+    // +pitch puts the nose down
+    CHECK((sim::FromEulerZYX(EulerZYX{ 0, 0.3, 0 }) * Vec3 { 1, 0, 0 }).z < 0.0);
+
+    // There and back (pitch away from +-90 degrees)
+    const EulerZYX cases[] = { { 0.3, -0.5, 1.2 }, { -2.0, 1.0, -3.0 }, { 0.0, 0.0, kPi / 2 } };
+    for (const EulerZYX& in : cases)
+    {
+        const EulerZYX out = sim::ToEulerZYX(sim::FromEulerZYX(in));
+        CHECK(Near(out.roll, in.roll, 1e-9));
+        CHECK(Near(out.pitch, in.pitch, 1e-9));
+        CHECK(Near(out.yaw, in.yaw, 1e-9));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -301,15 +318,50 @@ static void TestQuat()
     using sim::Quat;
     using sim::Vec3;
     const double c = std::sqrt(0.5); // cos 45 = sin 45
+    const Vec3 v{ 1, 2, 3 };
 
     // The identity (default) leaves a vector unchanged
-    CHECK(Near(sim::Rotate(Quat{}, Vec3{ 1, 2, 3 }), Vec3{ 1, 2, 3 }));
+    CHECK(Near(sim::Rotate(Quat{}, v), v));
 
-    // Task 4: 90 degrees about Z sends x to y
+    // 90 degrees about Z sends x to y
     const Quat qz90{ c, 0, 0, c };
     CHECK(Near(sim::Rotate(qz90, Vec3{ 1, 0, 0 }), Vec3{ 0, 1, 0 }));
 
-    // TODO: your tests (list below)
+    // Axis-angle: the axis length does not matter, a zero axis gives the identity
+    CHECK(Near(sim::QuatFromAxisAngle(Vec3{ 0, 0, 5 }, kPi / 2), qz90));
+    CHECK(Near(sim::QuatFromAxisAngle(Vec3{ 0, 0, 0 }, 1.0), Quat{}));
+
+    // Normalizing
+    CHECK(Near(sim::Length(sim::Normalized(Quat{ 1, 2, 3, 4 })), 1.0));
+    CHECK(Near(sim::Normalized(Quat{ 0, 0, 0, 0 }), Quat{}));
+
+    const Quat a = sim::QuatFromAxisAngle(Vec3{ 1, 2, 3 }, 0.7);
+    const Quat b = sim::QuatFromAxisAngle(Vec3{ -2, 0, 1 }, -1.3);
+
+    // The conjugate undoes the rotation
+    CHECK(Near(sim::Conjugate(a) * a, Quat{}));
+
+    // a * b means b first, then a, and the order matters
+    CHECK(Near(sim::Rotate(a * b, v), sim::Rotate(a, sim::Rotate(b, v))));
+    CHECK(!Near(a * b, b * a));
+
+    // Quaternion and matrix agree
+    CHECK(Near(sim::Rotate(a, v), sim::ToMat3(a) * v));
+    CHECK(Near(sim::ToMat3(a * b), sim::ToMat3(a) * sim::ToMat3(b)));
+
+    // Matrix -> quaternion. The three 180 degree turns use the other three branches.
+    const Quat cases[] = { a, b,
+        sim::QuatFromAxisAngle(Vec3{ 1, 0, 0 }, kPi),
+        sim::QuatFromAxisAngle(Vec3{ 0, 1, 0 }, kPi),
+        sim::QuatFromAxisAngle(Vec3{ 0, 0, 1 }, kPi) };
+    for (const Quat& q : cases)
+    {
+        CHECK(SameRotation(sim::QuatFromMat3(sim::ToMat3(q)), q));
+    }
+
+    // Euler angles to quaternion agrees with Euler angles to matrix
+    const sim::EulerZYX e{ 0.3, -0.5, 1.2 };
+    CHECK(Near(sim::ToMat3(sim::QuatFromEulerZYX(e)), sim::FromEulerZYX(e)));
 }
 
 // ---------------------------------------------------------------------------
@@ -318,16 +370,44 @@ static void TestQuat()
 
 static void TestFrameConversion()
 {
+    using sim::EulerZYX;
     using sim::Mat3;
+    using sim::Quat;
     using sim::Vec3;
 
     // Bird from Lesson 1: 5 ahead, 2 right, 3 above. FRD (5, 2, -3) -> FLU (5, -2, 3)
     CHECK(Near(sim::FrdToFlu(Vec3{ 5, 2, -3 }), Vec3{ 5, -2, 3 }));
+    CHECK(Near(sim::FluToFrd(Vec3{ 5, -2, 3 }), Vec3{ 5, 2, -3 }));
+
+    // World: 1 north, 2 east, 3 down -> 2 east, 1 north, 3 below
+    CHECK(Near(sim::NedToEnu(Vec3{ 1, 2, 3 }), Vec3{ 2, 1, -3 }));
+    CHECK(Near(sim::EnuToNed(Vec3{ 2, 1, -3 }), Vec3{ 1, 2, 3 }));
+
+    // Gravity points down: -Z for us, +Z (Down) for PX4
+    CHECK(Near(sim::EnuToNed(Vec3{ 0, 0, -9.81 }), Vec3{ 0, 0, 9.81 }));
 
     // Level PX4 drone facing North has R_px4 = I. Ours must be Rz(90 degrees).
     CHECK(Near(sim::OrientationNedFrdToEnuFlu(sim::Identity()), sim::RotZ(kPi / 2)));
 
-    // TODO: your tests (list below)
+    // Angles: roll same, pitch flipped, yaw = 90 deg - ours
+    const double yaws[] = { 0.3, -1.0, 2.5 };
+    for (double yaw : yaws)
+    {
+        const Quat ours = sim::QuatFromEulerZYX(EulerZYX{ 0.2, 0.1, yaw });
+        const Quat px4 = sim::OrientationEnuFluToNedFrd(ours);
+        const EulerZYX e = sim::ToEulerZYX(px4);
+        CHECK(Near(e.roll, 0.2, 1e-9));
+        CHECK(Near(e.pitch, -0.1, 1e-9));
+        CHECK(Near(e.yaw, kPi / 2 - yaw, 1e-9));
+
+        // There and back gives the same rotation
+        CHECK(SameRotation(sim::OrientationNedFrdToEnuFlu(px4), ours, 1e-9));
+
+        // Rotate then convert must equal convert then rotate
+        const Vec3 v_FLU{ 1, 2, 3 };
+        CHECK(Near(sim::Rotate(px4, sim::FluToFrd(v_FLU)),
+            sim::EnuToNed(sim::Rotate(ours, v_FLU)), 1e-9));
+    }
 }
 
 // ---------------------------------------------------------------------------
