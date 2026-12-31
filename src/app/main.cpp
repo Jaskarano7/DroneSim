@@ -6,6 +6,7 @@
 #include "sim/Simulation.h"
 #include "ui/ImGuiLayer.h"
 #include "ui/Panels.h"
+#include "ui/Telemetry.h"
 
 #include <chrono>
 #include <cstdio>
@@ -14,31 +15,6 @@
 namespace
 {
 	struct Binding { int key; Action action; KeyEdge edge; };
-
-	// Telemetry in the window title (replaced by UI windows in later steps).
-	void UpdateTitle(HWND hwnd, Simulation& s)
-	{
-		char wp[32] = "off";
-		if (s.Mission().Active())
-		{
-			if (s.Mission().Finished()) std::snprintf(wp, sizeof(wp), "done");
-			else std::snprintf(wp, sizeof(wp), "%zu/%zu",
-				s.Mission().Index() + 1, s.Mission().Points().size());
-		}
-
-		char title[320];
-		std::snprintf(title, sizeof(title),
-			"%s%s%s%s FLY:%s drag:%s HOLD:%s WP:%s | x T %.2f E %.2f want %.2f | y T %.2f E %.2f want %.2f | z T %.2f E %.2f want %.2f%s",
-			s.Logging() ? "REC " : "",
-			s.Armed() ? "ARMED" : "DISARMED", s.Touching() ? " GND" : "", s.HitObstacle() ? " HIT" : "",
-			s.FlyOnEstimate() ? "EST" : "TRUE", s.DragOn() ? "ON" : "OFF",
-			s.PositionHold() ? "ON" : "OFF", wp,
-			s.State().p_W.x, s.Estimated().p_W.x, s.Target().x,
-			s.State().p_W.y, s.Estimated().p_W.y, s.Target().y,
-			s.State().p_W.z, s.Estimated().p_W.z, s.HeightTarget(),
-			s.Saturated() ? " | SAT" : "");
-		SetWindowTextA(hwnd, title);
-	}
 }
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
@@ -79,6 +55,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		KeyEdge panelKey;
 		bool parametersOpen = true;
 
+		KeyEdge telemetryKey, graphsKey;
+		bool telemetryOpen = true;
+		bool graphsOpen = true;
+
 		using Clock = std::chrono::steady_clock;
 		Clock::time_point lastTime = Clock::now();
 		int frameCounter = 0;
@@ -107,6 +87,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			
 			if (panelKey.Pressed(keyDown(VK_TAB))) parametersOpen = !parametersOpen;
 			DrawParameters(simulation, parametersOpen);
+
+			if (telemetryKey.Pressed(keyDown('T'))) telemetryOpen = !telemetryOpen;
+			if (graphsKey.Pressed(keyDown('V'))) graphsOpen = !graphsOpen;
+			DrawTelemetry(simulation, telemetryOpen);
+			DrawGraphs(simulation, graphsOpen, telemetryOpen, parametersOpen);
 
 			// ---- keys -> simulation ----
 			for (Binding& b : bindings)

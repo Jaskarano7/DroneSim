@@ -1,7 +1,7 @@
 #include "ui/ImGuiLayer.h"
-
 #include <imgui_impl_dx11.h>
 #include <imgui_impl_win32.h>
+#include <implot.h>
 
 #include <stdexcept>
 
@@ -12,6 +12,7 @@ ImGuiLayer::ImGuiLayer(HWND hwnd, ID3D11Device* device, ID3D11DeviceContext* con
 {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    ImPlot::CreateContext();
     ImGui::StyleColorsDark();
 
     if (!ImGui_ImplWin32_Init(hwnd) || !ImGui_ImplDX11_Init(device, context))
@@ -23,6 +24,7 @@ ImGuiLayer::~ImGuiLayer()
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
+    ImPlot::DestroyContext();
 }
 
 void ImGuiLayer::BeginFrame()

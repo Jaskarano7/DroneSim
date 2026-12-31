@@ -14,6 +14,7 @@
 #include "sensors/StateConversion.h"
 #include "sim/FixedStepper.h"
 #include "sim/FlightLogger.h"
+#include "sim/History.h"
 #include "sim/SimParams.h"
 
 // One-shot commands. Keys and buttons both use these.
@@ -58,12 +59,23 @@ public:
     bool Saturated() const { return m_saturated; }
     bool Logging() { return m_logger.Active(); }
 
+    double Time() const { return m_time; }                      // [s] since reset
+    const History& Graphs() const { return m_history; }
+    const sim::MotorSpeeds& Motors() const { return m_motors.Speeds(); }
+
     sim::WaypointMission& Mission() { return m_mission; }
     const std::vector<sim::Box>& Boxes() const { return m_boxes; }
 
 private:
     void Reset();
     void Step(const sim::AttitudeSetpoint& setpoint, double dt);
+
+    void Record();
+
+    History m_history;
+    double m_time = 0.0;
+    double m_nextSample = 0.0;
+
     sim::Vec3 SeenPosition() const { return m_flyOnEstimate ? m_estimated.p_W : m_state.p_W; }
 
     const char* m_logDir;

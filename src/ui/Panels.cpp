@@ -167,3 +167,6 @@ void DrawParameters(Simulation& s, bool& open)
     if (changed) s.ApplyParams();
     ImGui::End();
 }
+
+float TopBarHeight() { return g_topHeight; }
+float BottomBarHeight() { return g_bottomHeight; }

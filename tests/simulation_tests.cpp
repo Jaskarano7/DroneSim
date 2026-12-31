@@ -58,5 +58,15 @@ int main()
     s.ApplyParams();
     CHECK(s.Params().body.mass == 3.0);
 
+    History history;
+    for (int i = 0; i < 700; ++i)
+    {
+        HistorySample sample{};
+        sample[0] = i;
+        history.Add(sample);
+    }
+    CHECK(history.Size() == History::kMax);
+    CHECK(history.Get(Channel::Time).front() == 100.0);   // oldest were dropped
+
     return failures == 0 ? 0 : 1;
 }

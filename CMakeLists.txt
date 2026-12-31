@@ -27,6 +27,21 @@ target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/
 target_compile_definitions(imgui PRIVATE UNICODE _UNICODE)
 target_link_libraries(imgui PUBLIC d3d11 d3dcompiler)
 
+# ---- ImPlot (pinned release) ----
+FetchContent_Declare(implot
+    GIT_REPOSITORY https://github.com/epezent/implot.git
+    GIT_TAG        v1.1
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(implot)
+
+add_library(implot STATIC
+    ${implot_SOURCE_DIR}/implot.cpp
+    ${implot_SOURCE_DIR}/implot_items.cpp
+)
+target_include_directories(implot PUBLIC ${implot_SOURCE_DIR})
+target_link_libraries(implot PUBLIC imgui)
+
 add_executable(DroneSim WIN32
     src/app/main.cpp
     src/app/Window.cpp
@@ -40,6 +55,7 @@ add_executable(DroneSim WIN32
     src/app/SceneDraw.cpp
     src/sim/Simulation.cpp
     src/ui/Panels.cpp
+    src/ui/Telemetry.cpp
 )
 
 target_include_directories(DroneSim PRIVATE src)
@@ -48,7 +64,7 @@ target_include_directories(DroneSim PRIVATE src)
 target_compile_definitions(DroneSim PRIVATE UNICODE _UNICODE
     DRONESIM_LOG_DIR="${CMAKE_SOURCE_DIR}/FlightLogs")
 
-target_link_libraries(DroneSim PRIVATE imgui d3d11 dxgi d3dcompiler)
+target_link_libraries(DroneSim PRIVATE implot imgui d3d11 dxgi d3dcompiler)
 
 # Copy shaders next to the executable on every build (so editing an .hlsl and pressing F5 picks it up).
 add_custom_target(CopyShaders ALL

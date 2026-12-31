@@ -1,4 +1,5 @@
 #include "sim/Simulation.h"
+#include <limits>
 
 namespace
 {
@@ -46,6 +47,10 @@ void Simulation::ApplyParams()
 void Simulation::Reset()
 {
     m_logger.Stop();                       // a reset would be a jump in the data
+
+    m_history.Clear();
+    m_time = 0.0;
+    m_nextSample = 0.0;
 
     m_state = sim::RigidBodyState{};
     m_state.p_W = sim::Vec3{ 0.0, 0.0, sim::RestHeight(m_p.ground, m_p.body.mass) };
@@ -265,4 +270,30 @@ void Simulation::Step(const sim::AttitudeSetpoint& setpoint, double dt)
     const sim::Vec3 vBefore_W = m_state.v_W;
     m_state = sim::Step(m_state, m_p.body, input, dt, sim::IntegratorType::RK4);
     m_lastAccel_W = (m_state.v_W - vBefore_W) * (1.0 / dt);
+
+    m_time += dt;
+    if (m_time >= m_nextSample)
+    {
+        Record();
+        m_nextSample += 0.05;              // 20 Hz
+    }
+}
+
+void Simulation::Record()
+{
+    const double none = std::numeric_limits<double>::quiet_NaN();   // gap in the graph
+    const double deg = 57.29577951308232;
+    const sim::EulerZYX a = sim::ToEulerZYX(m_state.q_WB);
+    const sim::EulerZYX b = sim::ToEulerZYX(m_estimated.q_WB);
+    const sim::Vec3& p = m_state.p_W;
+    const sim::Vec3& e = m_estimated.p_W;
+
+    // Same order as enum Channel.
+    m_history.Add({ m_time,
+        p.x, e.x, m_positionHold ? m_target_W.x : none,
+        p.y, e.y, m_positionHold ? m_target_W.y : none,
+        p.z, e.z, m_armed ? m_heightDes : none,
+        a.roll * deg, b.roll * deg,
+        a.pitch * deg, b.pitch * deg,
+        a.yaw * deg, b.yaw * deg });
 }
