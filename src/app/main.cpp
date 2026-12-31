@@ -5,7 +5,7 @@
 #include "graphics/Renderer.h"
 #include "sim/Simulation.h"
 #include "ui/ImGuiLayer.h"
-#include "ui/Widgets.h"
+#include "ui/Panels.h"
 
 #include <chrono>
 #include <cstdio>
@@ -99,12 +99,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			// ---- UI ----
 			if (followKey.Pressed(keyDown('C'))) followDrone = !followDrone;
 
-			ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f), ImGuiCond_FirstUseEver);
-			ImGui::Begin("View", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
-			if (ToggleButton("Follow drone [C]", followDrone)) followDrone = !followDrone;
-			ImGui::TextDisabled(followDrone ? "Drag: orbit | Wheel: zoom"
-				: "Left: orbit | Right: pan | Wheel: zoom");
-			ImGui::End();
+			DrawToolbar(simulation, followDrone);
+			DrawStatusBar(simulation);
 
 			// ---- keys -> simulation ----
 			for (Binding& b : bindings)

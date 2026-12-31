@@ -39,6 +39,7 @@ add_executable(DroneSim WIN32
     src/graphics/DroneModel.cpp
     src/app/SceneDraw.cpp
     src/sim/Simulation.cpp
+    src/ui/Panels.cpp
 )
 
 target_include_directories(DroneSim PRIVATE src)

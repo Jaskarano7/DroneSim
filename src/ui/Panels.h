@@ -1,0 +1,6 @@
+#pragma once
+
+#include "sim/Simulation.h"
+
+void DrawToolbar(Simulation& simulation, bool& followDrone);   // top
+void DrawStatusBar(Simulation& simulation);                    // bottom

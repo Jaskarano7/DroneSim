@@ -81,6 +81,8 @@ void Simulation::Reset()
 
 void Simulation::Do(Action action)
 {
+    if (!CanDo(action)) return;
+
     switch (action)
     {
     case Action::ToggleEstimate:
@@ -172,6 +174,20 @@ void Simulation::Update(const PilotInput& in, double frameTime)
     }
 
     m_stepper.Advance(frameTime, [&](double dt) { Step(setpoint, dt); });
+}
+
+bool Simulation::CanDo(Action action) const
+{
+    const bool flying = m_armed && !m_touching;
+    switch (action)
+    {
+    case Action::ToggleMission:
+        return m_mission.Active() || flying;
+    case Action::StepTarget:
+        return flying && m_positionHold && !m_mission.Active();
+    default:
+        return true;
+    }
 }
 
 // One fixed step: sensors -> estimator -> controllers -> mixer -> motors -> physics.

@@ -4,7 +4,7 @@
 #include <cstdio>
 
 // A button that shows its state. Returns true when clicked.
-inline bool ToggleButton(const char* label, bool on)
+inline bool ToggleButton(const char* label, bool on, const ImVec2& size = ImVec2(0.0f, 0.0f))
 {
     char text[128];
     // "###" keeps the button's ID the same when ON/OFF changes.
@@ -16,7 +16,7 @@ inline bool ToggleButton(const char* label, bool on)
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.15f, 0.60f, 0.30f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.08f, 0.40f, 0.20f, 1.0f));
     }
-    const bool clicked = ImGui::Button(text);
+    const bool clicked = ImGui::Button(text, size);
     if (on) ImGui::PopStyleColor(3);
     return clicked;
 }

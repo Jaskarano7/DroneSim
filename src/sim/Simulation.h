@@ -44,6 +44,7 @@ public:
 
     void Do(Action action);
     void Update(const PilotInput& in, double frameTime);
+    bool CanDo(Action action) const;
 
     const sim::RigidBodyState& State() const { return m_state; }
     const sim::RigidBodyState& Estimated() const { return m_estimated; }

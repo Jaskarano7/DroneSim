@@ -25,6 +25,9 @@ int main()
     s.Do(Action::ToggleMission);  // not allowed on the ground
     CHECK(!s.Mission().Active());
 
+    CHECK(!s.CanDo(Action::ToggleMission));
+    CHECK(!s.CanDo(Action::StepTarget));
+
     PilotInput up;
     up.up = true;
     s.Update(up, 0.01);
@@ -33,6 +36,10 @@ int main()
     CHECK(!s.Touching() && s.State().p_W.z > 0.5);
 
     s.Do(Action::TogglePositionHold);
+
+    CHECK(s.CanDo(Action::ToggleMission));
+    CHECK(s.CanDo(Action::StepTarget));
+
     const double x = s.Target().x;
     s.Do(Action::StepTarget);
     CHECK(std::abs(s.Target().x - x - 1.0) < 1e-9);
