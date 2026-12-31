@@ -106,3 +106,8 @@ add_executable(ObstacleTests tests/obstacle_tests.cpp)
 target_include_directories(ObstacleTests PRIVATE src)
 target_compile_features(ObstacleTests PRIVATE cxx_std_20)
 add_test(NAME ObstacleTests COMMAND ObstacleTests)
+
+add_executable(LoggerTests tests/logger_tests.cpp)
+target_include_directories(LoggerTests PRIVATE src)
+target_compile_features(LoggerTests PRIVATE cxx_std_20)
+add_test(NAME LoggerTests COMMAND LoggerTests)

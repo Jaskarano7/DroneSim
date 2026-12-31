@@ -22,13 +22,16 @@
 #include "physics/RigidBody.h"
 #include "sensors/Estimator.h"
 #include "sim/FixedStepper.h"
+#include "sim/FlightLogger.h"
 
 #include <windows.h>
 
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <exception>
+#include <string>
 #include <vector>
 
 namespace
@@ -88,6 +91,12 @@ namespace
 		s.q_WB = QuatFromEuler(e.roll, e.pitch, e.yaw);
 		s.omega_B = sim::Vec3{ e.omega_B.x, e.omega_B.y, e.omega_B.z };
 		return s;
+	}
+
+	sim::LogState ToLogState(const sim::RigidBodyState& s)
+	{
+		const sim::EulerZYX e = sim::ToEulerZYX(s.q_WB);
+		return { s.p_W.x, s.p_W.y, s.p_W.z, s.v_W.x, s.v_W.y, s.v_W.z, e.roll, e.pitch, e.yaw };
 	}
 
 	// Drone standing still on the ground: set the estimator and measure the biases.
@@ -178,6 +187,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		motors.Reset(motorsOff);
 		sim::FixedStepper stepper;                       // dt = 0.002 s
 		const sim::IntegratorType integrator = sim::IntegratorType::RK4;
+		sim::FlightLogger logger;                        // 50 Hz
 
 		// A 3 m square at different heights [m].
 		sim::WaypointMission mission({
@@ -224,6 +234,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		bool wasG = false;
 		bool wasP = false;
 		bool wasM = false;
+		bool wasL = false;
 
 		using Clock = std::chrono::steady_clock;
 		Clock::time_point lastTime = Clock::now();
@@ -250,6 +261,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			const bool isG = keyDown('G');
 			const bool isP = keyDown('P');
 			const bool isM = keyDown('M');
+			const bool isL = keyDown('L');
 			if (isF && !wasF)
 			{
 				flyOnEstimate = !flyOnEstimate;
@@ -275,10 +287,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 					positionHold = true;
 				}
 			}
+			if (isL && !wasL)
+			{
+				if (logger.Active()) logger.Stop();
+				else logger.Start("flight_" + std::to_string(std::time(nullptr)) + ".csv");
+			}
 			wasF = isF;
 			wasG = isG;
 			wasP = isP;
 			wasM = isM;
+			wasL = isL;
 
 			// ---- arm / disarm ----
 			if (!armed && keyDown(VK_UP))
@@ -298,6 +316,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 
 			if (keyDown('R'))
 			{
+				logger.Stop();                            // a reset would be a jump in the data
 				state = MakeInitialState(restHeight);
 				motors.Reset(motorsOff);
 				altitude.Reset();
@@ -348,6 +367,21 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 				{
 					const sensors::Readings readings = sensorSuite.Sample(MakeTruth(state, lastAccel_W));
 					estimated = ToState(estimator.Update(readings, dt));
+
+					// Truth and estimate here belong to the same moment.
+					if (logger.Active())
+					{
+						sim::LogSample sample;
+						sample.truth = ToLogState(state);
+						sample.est = ToLogState(estimated);
+						sample.targetX = target_W.x;
+						sample.targetY = target_W.y;
+						sample.targetZ = heightDes;
+						sample.flyOnEstimate = flyOnEstimate;
+						sample.drag = dragOn;
+						sample.hit = hitObstacle;
+						logger.Log(sample, dt);
+					}
 
 					// The controllers see only this.
 					const sim::RigidBodyState& seen = flyOnEstimate ? estimated : state;
@@ -426,9 +460,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 				else if (mission.Active())
 					std::snprintf(wp, sizeof(wp), "%zu/%zu", mission.Index() + 1, mission.Points().size());
 
-				char title[256];
+				char title[320];
 				std::snprintf(title, sizeof(title),
-					"%s%s%s FLY:%s drag:%s HOLD:%s WP:%s | x T %.2f E %.2f want %.2f | y T %.2f E %.2f want %.2f | z T %.2f E %.2f want %.2f%s",
+					"%s%s%s%s FLY:%s drag:%s HOLD:%s WP:%s | x T %.2f E %.2f want %.2f | y T %.2f E %.2f want %.2f | z T %.2f E %.2f want %.2f%s",
+					logger.Active() ? "REC " : "",
 					armed ? "ARMED" : "DISARMED", touching ? " GND" : "", hitObstacle ? " HIT" : "",
 					flyOnEstimate ? "EST" : "TRUE", dragOn ? "ON" : "OFF",
 					positionHold ? "ON" : "OFF", wp,
