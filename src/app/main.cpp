@@ -7,6 +7,7 @@
 #include "ui/ImGuiLayer.h"
 #include "ui/Panels.h"
 #include "ui/Telemetry.h"
+#include "ui/Help.h"
 
 #include <chrono>
 #include <cstdio>
@@ -59,6 +60,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		bool telemetryOpen = true;
 		bool graphsOpen = true;
 
+		KeyEdge helpKey;
+		bool helpOpen = false;
+
 		using Clock = std::chrono::steady_clock;
 		Clock::time_point lastTime = Clock::now();
 		int frameCounter = 0;
@@ -82,7 +86,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			// ---- UI ----
 			if (followKey.Pressed(keyDown('C'))) followDrone = !followDrone;
 
-			DrawToolbar(simulation, followDrone);
+			if (helpKey.Pressed(keyDown(VK_F1))) helpOpen = !helpOpen;
+			if (keyDown('1')) camera.SetView(CameraView::Home);
+			if (keyDown('2')) camera.SetView(CameraView::Top);
+			if (keyDown('3')) camera.SetView(CameraView::Side);
+			if (keyDown('4')) camera.SetView(CameraView::Back);
+			DrawToolbar(simulation, followDrone, camera, helpOpen);
 			DrawStatusBar(simulation);
 			
 			if (panelKey.Pressed(keyDown(VK_TAB))) parametersOpen = !parametersOpen;
@@ -92,6 +101,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			if (graphsKey.Pressed(keyDown('V'))) graphsOpen = !graphsOpen;
 			DrawTelemetry(simulation, telemetryOpen);
 			DrawGraphs(simulation, graphsOpen, telemetryOpen, parametersOpen);
+			DrawHelp(helpOpen);
 
 			// ---- keys -> simulation ----
 			for (Binding& b : bindings)
