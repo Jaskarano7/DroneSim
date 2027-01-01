@@ -23,6 +23,10 @@ public:
     // True once after each resize; reading it clears the flag.
     bool ConsumeResized();
 
+    // Sees every message first. A non-zero return means "handled".
+    using MessageHook = LRESULT(*)(HWND, UINT, WPARAM, LPARAM);
+    void SetMessageHook(MessageHook hook) { m_hook = hook; }
+
     struct MouseState
     {
         float dx = 0.0f, dy = 0.0f;   // pixels moved since last call
@@ -47,4 +51,5 @@ private:
     int  m_lastX = 0;
     int  m_lastY = 0;
     bool m_haveLast = false;
+    MessageHook m_hook = nullptr;
 };

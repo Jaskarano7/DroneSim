@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 
+enum class CameraView { Home, Top, Side, Back };
+
 // Orbit camera for a right-handed, Z-up world.
 // yaw   : rotation around +Z (radians)
 // pitch : elevation above the XY plane (radians)
@@ -19,6 +21,26 @@ public:
     DirectX::XMMATRIX Proj(float aspect) const
     {
         return DirectX::XMMatrixPerspectiveFovRH(m_fovY, aspect, m_near, m_far);
+    }
+
+    // Look at this point. Orbit angle and zoom distance stay the same.
+    void Follow(const DirectX::XMFLOAT3& point) { m_target = point; }
+
+    // Jump to a fixed viewing angle. Home also resets target and zoom.
+    void SetView(CameraView view)
+    {
+        switch (view)
+        {
+        case CameraView::Home:
+            m_target = { 0.0f, 0.0f, 0.5f };
+            m_distance = 6.0f;
+            m_yaw = -2.4f;
+            m_pitch = 0.5f;
+            break;
+        case CameraView::Top:  m_yaw = DirectX::XM_PI;      m_pitch = 1.55f; break;
+        case CameraView::Side: m_yaw = -DirectX::XM_PIDIV2; m_pitch = 0.05f; break;
+        case CameraView::Back: m_yaw = DirectX::XM_PI;      m_pitch = 0.3f;  break;
+        }
     }
 
     // Mouse deltas are in pixels.

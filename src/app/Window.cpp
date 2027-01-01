@@ -103,6 +103,11 @@ LRESULT CALLBACK Window::StaticWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 
 LRESULT Window::HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+    if (m_hook)
+    {
+        if (const LRESULT result = m_hook(hwnd, msg, wParam, lParam))
+            return result;
+    }
     switch (msg)
     {
     case WM_SIZE:
