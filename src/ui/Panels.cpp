@@ -118,8 +118,10 @@ void DrawStatusBar(Simulation& s)
     ImGui::End();
 }
 
-void DrawParameters(Simulation& s, bool& open)
+void DrawParameters(Simulation& s, bool& open, const char* sceneFile, SceneSelection& selection)
 {
+    selection = SceneSelection{};
+
     const ImGuiViewport* v = ImGui::GetMainViewport();
     const ImVec2 topRight(v->Pos.x + v->Size.x, v->Pos.y + g_topHeight);
     const ImGuiWindowFlags fixed = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove
@@ -128,59 +130,70 @@ void DrawParameters(Simulation& s, bool& open)
 
     ImGui::SetNextWindowPos(topRight, ImGuiCond_Always, ImVec2(1.0f, 0.0f));
 
-    if (!open)   // collapsed: only a small tab
+    if (!open)
     {
         ImGui::Begin("##parametersTab", nullptr, fixed | ImGuiWindowFlags_AlwaysAutoResize);
-        if (ImGui::Button("<< Parameters [Tab]")) open = true;
+        if (ImGui::Button("<< Panel [Tab]")) open = true;
         ImGui::End();
         return;
     }
 
-    ImGui::SetNextWindowSize(ImVec2(360.0f, v->Size.y - g_topHeight - g_bottomHeight),
+    ImGui::SetNextWindowSize(ImVec2(Ui(360.0f), v->Size.y - g_topHeight - g_bottomHeight),
         ImGuiCond_Always);
     ImGui::Begin("##parameters", nullptr, fixed);
 
     if (ImGui::Button("Hide >> [Tab]")) open = false;
-    ImGui::SameLine();
 
-    SimParams& p = s.Params();
-    bool changed = false;
-
-    if (ImGui::Button("Reset to defaults"))
+    if (ImGui::BeginTabBar("rightTabs"))
     {
-        p = SimParams{};
-        changed = true;
-    }
-    ImGui::TextDisabled("Applies live. Ctrl+click a slider to type.");
-    ImGui::Separator();
-
-    const double weight = p.body.mass * 9.81;
-    const double motorMax = 4.0 * p.motor.k_T * p.motor.maxSpeed * p.motor.maxSpeed;
-    if (std::min(p.altitude.maxThrust, motorMax) < weight)
-        ImGui::TextColored(kYellow, "WARNING: not enough thrust to hover.");
-
-    const char* group = "";
-    bool groupOpen = false;
-    int id = 0;
-    ForEachParam(p, [&](const char* g, const char* label, double& value,
-        double lo, double hi, const char* format)
+        if (ImGui::BeginTabItem("Parameters"))
         {
-            if (std::strcmp(group, g) != 0)
-            {
-                group = g;
-                groupOpen = ImGui::CollapsingHeader(g);
-            }
-            ImGui::PushID(id++);
-            if (groupOpen)
-            {
-                ImGui::SetNextItemWidth(150.0f);
-                changed |= ImGui::SliderScalar(label, ImGuiDataType_Double, &value,
-                    &lo, &hi, format, ImGuiSliderFlags_AlwaysClamp);
-            }
-            ImGui::PopID();
-        });
+            SimParams& p = s.Params();
+            bool changed = false;
 
-    if (changed) s.ApplyParams();
+            if (ImGui::Button("Reset to defaults"))
+            {
+                p = SimParams{};
+                changed = true;
+            }
+            ImGui::TextDisabled("Applies live. Ctrl+click a slider to type.");
+
+            const double weight = p.body.mass * 9.81;
+            const double motorMax = 4.0 * p.motor.k_T * p.motor.maxSpeed * p.motor.maxSpeed;
+            if (std::min(p.altitude.maxThrust, motorMax) < weight)
+                ImGui::TextColored(kYellow, "WARNING: not enough thrust to hover.");
+
+            const char* group = "";
+            bool groupOpen = false;
+            int id = 0;
+            ForEachParam(p, [&](const char* g, const char* label, double& value,
+                double lo, double hi, const char* format)
+                {
+                    if (std::strcmp(group, g) != 0)
+                    {
+                        group = g;
+                        groupOpen = ImGui::CollapsingHeader(g);
+                    }
+                    ImGui::PushID(id++);
+                    if (groupOpen)
+                    {
+                        ImGui::SetNextItemWidth(Ui(150.0f));
+                        changed |= ImGui::SliderScalar(label, ImGuiDataType_Double, &value,
+                            &lo, &hi, format, ImGuiSliderFlags_AlwaysClamp);
+                    }
+                    ImGui::PopID();
+                });
+
+            if (changed) s.ApplyParams();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Scene"))
+        {
+            DrawSceneEditor(s, sceneFile, selection);
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
     ImGui::End();
 }
 

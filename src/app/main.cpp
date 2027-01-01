@@ -36,6 +36,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		ShowWindow(window.GetHandle(), SW_MAXIMIZE);
 
 		Simulation simulation(DRONESIM_LOG_DIR);
+		Scene savedScene;
+		if (LoadScene(DRONESIM_SCENE_FILE, savedScene)) simulation.SetScene(savedScene);
+		SceneSelection selection;
 		const float clearColor[4] = { 0.08f, 0.10f, 0.14f, 1.0f };
 
 		// Keys only count with focus, and not while typing in a UI box.
@@ -114,7 +117,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			DrawStatusBar(simulation);
 			
 			if (panelKey.Pressed(keyDown(VK_TAB))) parametersOpen = !parametersOpen;
-			DrawParameters(simulation, parametersOpen);
+			DrawParameters(simulation, parametersOpen, DRONESIM_SCENE_FILE, selection);
 
 			if (telemetryKey.Pressed(keyDown('T'))) telemetryOpen = !telemetryOpen;
 			if (graphsKey.Pressed(keyDown('V'))) graphsOpen = !graphsOpen;
@@ -158,6 +161,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			DrawWorld(debug, simulation);
 			meshRenderer.BeginFrame(viewProj, { 0.4f, 0.3f, -1.0f });
 			DrawDrones(meshRenderer, droneModel, simulation, showEstimate);
+			DrawSelection(debug, savedScene, selection.box, selection.waypoint);
 			debug.Flush(viewProj);
 			ui.EndFrame();          // draw the UI first
 			renderer.EndFrame();    // then show the frame

@@ -27,13 +27,23 @@ namespace
 
 Simulation::Simulation(const char* logDir)
     : m_logDir(logDir),
-    m_mission({ { 3.0, 0.0, 1.5 }, { 3.0, 3.0, 2.0 }, { 0.0, 3.0, 1.5 }, { 0.0, 0.0, 1.0 } }),
-    m_boxes{ { sim::Vec3{ 2.6, 1.2, 0.0 }, sim::Vec3{ 3.4, 1.8, 1.0 } },
-             { sim::Vec3{ 1.25, 1.25, 0.0 }, sim::Vec3{ 1.75, 1.75, 2.5 } },
-             { sim::Vec3{ 1.0, 4.2, 0.0 }, sim::Vec3{ 2.0, 4.6, 2.0 } } }
+    m_mission(DefaultScene().waypoints),
+    m_scene(DefaultScene())
 {
     ApplyParams();
     Reset();
+}
+
+void Simulation::SetScene(const Scene& scene)
+{
+    if (m_armed) return;
+
+    m_scene = scene;
+    SanitizeScene(m_scene);
+    m_mission = sim::WaypointMission(m_scene.waypoints);
+
+    // A box was put on the drone: move the drone back to the start.
+    if (InsideAnyBox(m_scene, m_state.p_W, m_p.ground.halfSpan)) Reset();
 }
 
 void Simulation::ApplyParams()
@@ -81,7 +91,7 @@ bool Simulation::CanDo(Action action) const
     switch (action)
     {
     case Action::ToggleMission:
-        return m_mission.Active() || flying;
+    return m_mission.Active() || (flying && !m_scene.waypoints.empty());
     case Action::StepTarget:
         return flying && m_positionHold && !m_mission.Active();
     default:
@@ -261,7 +271,7 @@ void Simulation::Step(const sim::AttitudeSetpoint& setpoint, double dt)
 
     // Physics uses the TRUE state.
     const sim::GroundContact contact = sim::ComputeGroundContact(m_state, m_p.ground);
-    const sim::ObstacleContact bump = sim::ComputeObstacleContact(m_state, m_boxes, m_p.ground);
+    const sim::ObstacleContact bump = sim::ComputeObstacleContact(m_state, m_scene.boxes, m_p.ground);
     input.force_B = input.force_B + contact.input.force_B + bump.input.force_B;
     input.torque_B = input.torque_B + contact.input.torque_B + bump.input.torque_B;
     m_touching = contact.touching || bump.onTop;

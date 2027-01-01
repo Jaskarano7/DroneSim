@@ -76,3 +76,12 @@ void DrawDrones(MeshRenderer& renderer, DroneModel& model, Simulation& simulatio
         DrawDrone(renderer, model, simulation.Estimated().p_W + sim::Vec3{ 0.0, 1.0, 0.0 },
             simulation.Estimated());
 }
+
+void DrawSelection(DebugDraw& debug, const Scene& scene, int box, int waypoint)
+{
+    const DirectX::XMFLOAT4 white{ 1.0f, 1.0f, 1.0f, 1.0f };
+    if (box >= 0 && box < static_cast<int>(scene.boxes.size()))
+        DrawBox(debug, scene.boxes[box], white);
+    if (waypoint >= 0 && waypoint < static_cast<int>(scene.waypoints.size()))
+        DrawCross(debug, scene.waypoints[waypoint], 0.35f, white);
+}

@@ -8,6 +8,9 @@ No physics engine, ROS or PX4 yet.
 - Rate, attitude, altitude and position controllers
 - Simulated gyro, accelerometer, magnetometer, barometer and GPS, with estimator
 - Ground and box collisions, waypoint mission, CSV logging and plots
+- Dear ImGui user interface with live parameters and graphs
+- Editable boxes and waypoints, saved between runs
+- Follow camera (position and heading) and fixed camera views
 
 ## Build and test (PowerShell)
 ```powershell
@@ -16,6 +19,22 @@ cmake --build build --config Debug
 ctest --test-dir build -C Debug --output-on-failure
 .\build\Debug\DroneSim.exe
 ```
+
+CMake downloads Dear ImGui v1.93.1 and ImPlot v1.1 on the first configure,
+so that step needs Git and an internet connection.
+
+## User interface
+- Top toolbar: flight toggles, reset, camera views and help
+- Bottom status bar: flight state and warnings
+- Left panel: position, velocity, attitude and motor speeds
+- Right panel, **Parameters** tab: live values with limits and "Reset to defaults"
+  (not saved on exit)
+- Right panel, **Scene** tab: add, remove, move and resize boxes; add, remove,
+  move and reorder waypoints. Edit while disarmed.
+- Bottom panel: 30 s graphs of truth, estimate and target
+
+Boxes and waypoints are saved to `scene.txt` in the project folder.
+"Restore original" brings back the default layout.
 
 ## Keys
 | Key | Action |
@@ -30,7 +49,16 @@ ctest --test-dir build -C Debug --output-on-failure
 | L | start / stop logging to FlightLogs |
 | F | fly on truth / estimate |
 | G | air drag on / off |
-| R | reset |
+| R | reset flight |
+| C | follow drone |
+| N | follow drone heading |
+| B | show / hide the estimate drone |
+| 1 / 2 / 3 / 4 | view: home, top, side, back |
+| Tab / T / V | right panel / telemetry / graphs |
+| F1 | shortcut help |
+| Esc | quit |
+
+Mouse: left-drag orbits, right-drag pans (not while following), wheel zooms.
 
 ## Plots
 ```powershell
@@ -39,7 +67,7 @@ python tools\step_response.py
 ```
 
 ## Results
-Hover on estimate, drag on (RMS):
+Measured with the default parameters. Hover on estimate, drag on (RMS):
 
 | | Estimation error | Tracking error |
 |---|---|---|
@@ -65,21 +93,3 @@ PX4 uses NED and forward-right-down: see `src/math/FrameConversion.h`.
 - No obstacle avoidance.
 - Mass, inertia and motor constants are made up.
 - Simulated sensors have no vibration, magnetic disturbance or GPS drift.
-
-## User interface
-
-- Top toolbar: flight toggles, reset, camera views and help
-- Bottom status bar: flight state and warnings
-- Left panel: position, velocity, attitude and motor speeds
-- Right panel: live parameters with limits and "Reset to defaults" (not saved on exit)
-- Bottom panel: 30 s graphs of truth, estimate and target
-
-| Key | Action |
-|---|---|
-| F1 | Shortcut help |
-| C | Follow drone |
-| 1 / 2 / 3 / 4 | View: home, top, side, back |
-| Tab / T / V | Parameters / telemetry / graphs |
-
-The UI uses Dear ImGui v1.93.1 and ImPlot v1.1. CMake downloads both on the
-first configure, so that step needs Git and an internet connection.
