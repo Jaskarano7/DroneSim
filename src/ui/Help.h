@@ -23,6 +23,8 @@ inline void DrawHelp(bool& open)
             { "F / G", "Fly on estimate / air drag" },
             { "L / R", "Logging / reset flight" },
             { "C", "Follow drone" },
+            { "N", "Follow drone heading" },
+            { "B", "Show / hide estimate drone" },
             { "1 2 3 4", "View: home, top, side, back" },
             { "Tab / T / V", "Parameters / telemetry / graphs" },
             { "Mouse", "Left: orbit, right: pan, wheel: zoom" },

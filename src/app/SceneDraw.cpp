@@ -67,10 +67,12 @@ void DrawWorld(DebugDraw& debug, Simulation& simulation)
             0.1f, { 0.2f, 1.0f, 1.0f, 1.0f });
 }
 
-void DrawDrones(MeshRenderer& renderer, DroneModel& model, Simulation& simulation)
+void DrawDrones(MeshRenderer& renderer, DroneModel& model, Simulation& simulation, bool showEstimate)
 {
     DrawDrone(renderer, model, simulation.State().p_W, simulation.State());
+
     // The estimate is drawn 1 m in +Y so both are visible.
-    DrawDrone(renderer, model, simulation.Estimated().p_W + sim::Vec3{ 0.0, 1.0, 0.0 },
-        simulation.Estimated());
+    if (showEstimate)
+        DrawDrone(renderer, model, simulation.Estimated().p_W + sim::Vec3{ 0.0, 1.0, 0.0 },
+            simulation.Estimated());
 }

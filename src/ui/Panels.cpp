@@ -55,7 +55,7 @@ namespace
     }
 }
 
-void DrawToolbar(Simulation& s, bool& followDrone, Camera& camera, bool& helpOpen) 
+void DrawToolbar(Simulation& s, bool& followDrone, Camera& camera, bool& helpOpen, bool& followHeading, bool& showEstimate) 
 {
     kButton.x = Ui(120.0f);
     BeginBar("##toolbar", 0.0f);
@@ -74,6 +74,15 @@ void DrawToolbar(Simulation& s, bool& followDrone, Camera& camera, bool& helpOpe
     NextButton(); if (ImGui::Button("Side [3]", kButton)) camera.SetView(CameraView::Side);
     NextButton(); if (ImGui::Button("Back [4]", kButton)) camera.SetView(CameraView::Back);
     NextButton(); if (ToggleButton("Help [F1]", helpOpen, kButton)) helpOpen = !helpOpen;
+
+    NextButton();
+    if (ToggleButton("Heading [N]", followHeading, kButton))
+    {
+        followHeading = !followHeading;
+        if (followHeading) followDrone = true;   // heading needs follow
+    }
+    NextButton();
+    if (ToggleButton("Drone 2 [B]", showEstimate, kButton)) showEstimate = !showEstimate;
 
     g_topHeight = ImGui::GetWindowHeight();
     ImGui::End();

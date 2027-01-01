@@ -10,6 +10,7 @@
 #include "ui/Help.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <exception>
 
@@ -56,6 +57,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		KeyEdge followKey;
 		bool followDrone = false;
 
+		KeyEdge headingKey, estimateKey;
+		bool followHeading = false;
+		bool showEstimate = true;
+		bool headingActive = false;    // was heading follow on last frame?
+		float lastYaw = 0.0f;
+
 		KeyEdge panelKey;
 		bool parametersOpen = true;
 
@@ -94,7 +101,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			if (keyDown('2')) camera.SetView(CameraView::Top);
 			if (keyDown('3')) camera.SetView(CameraView::Side);
 			if (keyDown('4')) camera.SetView(CameraView::Back);
-			DrawToolbar(simulation, followDrone, camera, helpOpen);
+			
+			if (headingKey.Pressed(keyDown('N')))
+			{
+				followHeading = !followHeading;
+				if (followHeading) followDrone = true;
+			}
+			if (estimateKey.Pressed(keyDown('B'))) showEstimate = !showEstimate;
+			DrawToolbar(simulation, followDrone, camera, helpOpen, followHeading, showEstimate);
+			if (!followDrone) followHeading = false;   // Follow off also ends heading
+
 			DrawStatusBar(simulation);
 			
 			if (panelKey.Pressed(keyDown(VK_TAB))) parametersOpen = !parametersOpen;
@@ -125,6 +141,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			// ---- draw ----
 			if (followDrone) camera.Follow(ToFloat3(simulation.State().p_W));
 
+			if (followHeading)
+			{
+				const float yaw = static_cast<float>(sim::ToEulerZYX(simulation.State().q_WB).yaw);
+				if (!headingActive) camera.LookFromBehind(yaw);
+				else camera.Turn(std::remainder(yaw - lastYaw, DirectX::XM_2PI)); // safe at +-180 deg
+				lastYaw = yaw;
+			}
+			headingActive = followHeading;
+
 			const float aspect = static_cast<float>(window.GetWidth()) /
 				static_cast<float>(window.GetHeight());
 			const DirectX::XMMATRIX viewProj = camera.View() * camera.Proj(aspect);
@@ -132,7 +157,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 			renderer.BeginFrame(clearColor);
 			DrawWorld(debug, simulation);
 			meshRenderer.BeginFrame(viewProj, { 0.4f, 0.3f, -1.0f });
-			DrawDrones(meshRenderer, droneModel, simulation);
+			DrawDrones(meshRenderer, droneModel, simulation, showEstimate);
 			debug.Flush(viewProj);
 			ui.EndFrame();          // draw the UI first
 			renderer.EndFrame();    // then show the frame
