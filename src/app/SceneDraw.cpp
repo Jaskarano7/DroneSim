@@ -67,10 +67,21 @@ void DrawWorld(DebugDraw& debug, Simulation& simulation)
             0.1f, { 0.2f, 1.0f, 1.0f, 1.0f });
 }
 
-void DrawDrones(MeshRenderer& renderer, DroneModel& model, Simulation& simulation)
+void DrawDrones(MeshRenderer& renderer, DroneModel& model, Simulation& simulation, bool showEstimate)
 {
     DrawDrone(renderer, model, simulation.State().p_W, simulation.State());
+
     // The estimate is drawn 1 m in +Y so both are visible.
-    DrawDrone(renderer, model, simulation.Estimated().p_W + sim::Vec3{ 0.0, 1.0, 0.0 },
-        simulation.Estimated());
+    if (showEstimate)
+        DrawDrone(renderer, model, simulation.Estimated().p_W + sim::Vec3{ 0.0, 1.0, 0.0 },
+            simulation.Estimated());
+}
+
+void DrawSelection(DebugDraw& debug, const Scene& scene, int box, int waypoint)
+{
+    const DirectX::XMFLOAT4 white{ 1.0f, 1.0f, 1.0f, 1.0f };
+    if (box >= 0 && box < static_cast<int>(scene.boxes.size()))
+        DrawBox(debug, scene.boxes[box], white);
+    if (waypoint >= 0 && waypoint < static_cast<int>(scene.waypoints.size()))
+        DrawCross(debug, scene.waypoints[waypoint], 0.35f, white);
 }

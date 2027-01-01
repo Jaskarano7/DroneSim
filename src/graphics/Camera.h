@@ -26,6 +26,11 @@ public:
     // Look at this point. Orbit angle and zoom distance stay the same.
     void Follow(const DirectX::XMFLOAT3& point) { m_target = point; }
 
+    // Place the camera behind a drone that is heading 'yaw' [rad].
+    void LookFromBehind(float yaw) { m_yaw = yaw + DirectX::XM_PI; }
+    // Rotate around the target, keeping pitch and distance.
+    void Turn(float radians) { m_yaw += radians; }
+
     // Jump to a fixed viewing angle. Home also resets target and zoom.
     void SetView(CameraView view)
     {

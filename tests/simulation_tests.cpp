@@ -68,5 +68,16 @@ int main()
     CHECK(history.Size() == History::kMax);
     CHECK(history.Get(Channel::Time).front() == 100.0);   // oldest were dropped
 
+    Scene saved = DefaultScene(), loaded;
+    CHECK(SaveScene("scene_test.txt", saved));
+    CHECK(LoadScene("scene_test.txt", loaded));
+    CHECK(loaded.boxes.size() == 3 && loaded.waypoints.size() == 4);
+    CHECK(std::abs(loaded.boxes[0].hi.x - 3.4) < 1e-6);
+
+    Simulation t(".");
+    Scene empty;
+    t.SetScene(empty);
+    CHECK(t.Boxes().empty() && t.GetScene().waypoints.empty());
+
     return failures == 0 ? 0 : 1;
 }

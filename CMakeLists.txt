@@ -56,8 +56,10 @@ add_executable(DroneSim WIN32
     src/sim/Simulation.cpp
     src/ui/Panels.cpp
     src/ui/Telemetry.cpp
+    src/ui/SceneEditor.cpp
 )
 
+target_compile_definitions(DroneSim PRIVATE DRONESIM_SCENE_FILE="${CMAKE_SOURCE_DIR}/scene.txt")
 target_include_directories(DroneSim PRIVATE src)
 
 # All flight logs go to DroneSim/FlightLogs.

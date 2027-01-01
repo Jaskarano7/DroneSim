@@ -16,6 +16,7 @@
 #include "sim/FlightLogger.h"
 #include "sim/History.h"
 #include "sim/SimParams.h"
+#include "sim/Scene.h"
 
 // One-shot commands. Keys and buttons both use these.
 enum class Action
@@ -64,7 +65,10 @@ public:
     const sim::MotorSpeeds& Motors() const { return m_motors.Speeds(); }
 
     sim::WaypointMission& Mission() { return m_mission; }
-    const std::vector<sim::Box>& Boxes() const { return m_boxes; }
+
+    const std::vector<sim::Box>& Boxes() const { return m_scene.boxes; }
+    const Scene& GetScene() const { return m_scene; }
+    void SetScene(const Scene& scene);          // ignored while armed
 
 private:
     void Reset();
@@ -88,7 +92,7 @@ private:
     sim::FixedStepper m_stepper;             // dt = 0.002 s
     sim::FlightLogger m_logger;              // 50 Hz
     sim::WaypointMission m_mission;
-    std::vector<sim::Box> m_boxes;
+    Scene m_scene;
 
     sensors::SensorSuite m_sensorSuite{ 1 };
     sensors::Estimator m_estimator;
