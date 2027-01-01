@@ -15,6 +15,20 @@ ImGuiLayer::ImGuiLayer(HWND hwnd, ID3D11Device* device, ID3D11DeviceContext* con
     ImPlot::CreateContext();
     ImGui::StyleColorsDark();
 
+    const float scale = ImGui_ImplWin32_GetDpiScaleForHwnd(hwnd);
+    ImGuiStyle& style = ImGui::GetStyle();
+    style.WindowRounding = 4.0f;
+    style.FrameRounding = 4.0f;
+    style.Colors[ImGuiCol_WindowBg].w = 0.92f;   // slightly see-through
+    style.ScaleAllSizes(scale);                  // padding, spacing
+    style.FontScaleDpi = scale;                  // text
+    style.FontSizeBase = 16.0f;
+
+    // Use Segoe UI if present, otherwise ImGui's own font.
+    const char* font = "C:\\Windows\\Fonts\\segoeui.ttf";
+    if (GetFileAttributesA(font) != INVALID_FILE_ATTRIBUTES)
+        ImGui::GetIO().Fonts->AddFontFromFileTTF(font);
+
     if (!ImGui_ImplWin32_Init(hwnd) || !ImGui_ImplDX11_Init(device, context))
         throw std::runtime_error("ImGui initialisation failed");
 }
@@ -52,4 +66,9 @@ LRESULT ImGuiLayer::MessageHook(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         return 1;
 
     return result;
+}
+
+void ImGuiLayer::EnableDpiAwareness()
+{
+    ImGui_ImplWin32_EnableDpiAwareness();
 }

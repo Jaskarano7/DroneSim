@@ -1,5 +1,6 @@
 #include "ui/Telemetry.h"
 #include "ui/Panels.h"
+#include "ui/Widgets.h"
 
 #include <imgui.h>
 #include <implot.h>
@@ -9,9 +10,9 @@
 
 namespace
 {
-    const float kLeftWidth = 300.0f;
-    const float kRightWidth = 360.0f;    // same as the parameters panel
-    const float kGraphHeight = 240.0f;
+    float kLeftWidth = 300.0f;
+    float kRightWidth = 360.0f;    // same as the parameters panel
+    float kGraphHeight = 240.0f;
     const ImGuiWindowFlags kFixed = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove
         | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse
         | ImGuiWindowFlags_NoSavedSettings;
@@ -69,6 +70,9 @@ namespace
 
 void DrawTelemetry(Simulation& s, bool& open)
 {
+    kLeftWidth = Ui(300.0f);
+    kRightWidth = Ui(360.0f);
+    kGraphHeight = Ui(240.0f);
     const ImGuiViewport* v = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(ImVec2(v->Pos.x, v->Pos.y + TopBarHeight()), ImGuiCond_Always);
 
@@ -125,7 +129,7 @@ void DrawTelemetry(Simulation& s, bool& open)
         const double w = s.Motors()[i];
         char text[32];
         std::snprintf(text, sizeof(text), "%.0f", w);
-        ImGui::ProgressBar(static_cast<float>(w / maxSpeed), ImVec2(200.0f, 0.0f), text);
+        ImGui::ProgressBar(static_cast<float>(w / maxSpeed), ImVec2(Ui(200.0f), 0.0f), text);
         ImGui::SameLine();
         ImGui::TextUnformatted(names[i]);
     }

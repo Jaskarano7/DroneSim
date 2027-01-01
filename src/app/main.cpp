@@ -22,6 +22,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 {
 	try
 	{
+		ImGuiLayer::EnableDpiAwareness();
 		Window    window(hInstance, L"DroneSim", 1280, 720);
 		Renderer  renderer(window.GetHandle(), window.GetWidth(), window.GetHeight());
 		DebugDraw debug(renderer.GetDevice(), renderer.GetContext());
@@ -30,6 +31,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int)
 		DroneModel droneModel(renderer.GetDevice());
 		ImGuiLayer ui(window.GetHandle(), renderer.GetDevice(), renderer.GetContext());
 		window.SetMessageHook(&ImGuiLayer::MessageHook);
+
+		ShowWindow(window.GetHandle(), SW_MAXIMIZE);
 
 		Simulation simulation(DRONESIM_LOG_DIR);
 		const float clearColor[4] = { 0.08f, 0.10f, 0.14f, 1.0f };

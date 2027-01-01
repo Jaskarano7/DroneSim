@@ -3,6 +3,12 @@
 #include <imgui.h>
 #include <cstdio>
 
+// Turns a design size into pixels, following font size and screen scale.
+inline float Ui(float size)
+{
+    return size * ImGui::GetFontSize() / 14.0f;
+}
+
 // A button that shows its state. Returns true when clicked.
 inline bool ToggleButton(const char* label, bool on, const ImVec2& size = ImVec2(0.0f, 0.0f))
 {

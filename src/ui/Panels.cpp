@@ -7,7 +7,7 @@
 
 namespace
 {
-    const ImVec2 kButton(120.0f, 0.0f);
+    ImVec2 kButton(120.0f, 0.0f);
     const ImVec4 kGreen(0.30f, 0.90f, 0.45f, 1.0f);
     const ImVec4 kGrey(0.65f, 0.65f, 0.65f, 1.0f);
     const ImVec4 kYellow(1.00f, 0.85f, 0.20f, 1.0f);
@@ -57,6 +57,7 @@ namespace
 
 void DrawToolbar(Simulation& s, bool& followDrone, Camera& camera, bool& helpOpen) 
 {
+    kButton.x = Ui(120.0f);
     BeginBar("##toolbar", 0.0f);
 
     Toggle(s, "Hold [P]", s.PositionHold(), Action::TogglePositionHold);       NextButton();
