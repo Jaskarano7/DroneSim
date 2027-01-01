@@ -65,3 +65,21 @@ PX4 uses NED and forward-right-down: see `src/math/FrameConversion.h`.
 - No obstacle avoidance.
 - Mass, inertia and motor constants are made up.
 - Simulated sensors have no vibration, magnetic disturbance or GPS drift.
+
+## User interface
+
+- Top toolbar: flight toggles, reset, camera views and help
+- Bottom status bar: flight state and warnings
+- Left panel: position, velocity, attitude and motor speeds
+- Right panel: live parameters with limits and "Reset to defaults" (not saved on exit)
+- Bottom panel: 30 s graphs of truth, estimate and target
+
+| Key | Action |
+|---|---|
+| F1 | Shortcut help |
+| C | Follow drone |
+| 1 / 2 / 3 / 4 | View: home, top, side, back |
+| Tab / T / V | Parameters / telemetry / graphs |
+
+The UI uses Dear ImGui v1.93.1 and ImPlot v1.1. CMake downloads both on the
+first configure, so that step needs Git and an internet connection.
